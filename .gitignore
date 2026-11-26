@@ -1,0 +1,19 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+
+# Node
+node_modules/
+dist/
+
+# Segredos e ambiente local
+.env
+appsettings.Development.json
+appsettings.Local.json
+
+# Editor / SO
+.idea/
+.vscode/
+.DS_Store
