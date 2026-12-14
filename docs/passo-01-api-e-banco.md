@@ -148,9 +148,9 @@ git commit -m "feat: API .NET com EF Core e tabela de chunks"
 
 ## Checklist do passo
 
-- [ ] API sobe e `/health` responde `ok`
-- [ ] Tabela `Chunks` existe no PostgreSQL
-- [ ] Commit feito e `ROADMAP.md` marcado
+- [X] API sobe e `/health` responde `ok`
+- [X] Tabela `Chunks` existe no PostgreSQL
+- [X] Commit feito e `ROADMAP.md` marcado
 
 ## Para pensar
 
