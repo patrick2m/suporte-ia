@@ -1,0 +1,6 @@
+@SuporteIa.Api_HostAddress = http://localhost:5269
+
+GET {{SuporteIa.Api_HostAddress}}/health/
+Accept: application/json
+
+###
