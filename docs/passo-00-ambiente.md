@@ -82,11 +82,11 @@ com os textos nos próximos passos, só que com vetores bem maiores.
 
 ## Checklist do passo
 
-- [ ] `dotnet`, `node`, `git` e `docker` funcionando
-- [ ] Repositório no GitHub com o primeiro commit
-- [ ] Banco rodando e `distancia = 1` no teste
+- [X] `dotnet`, `node`, `git` e `docker` funcionando
+- [X] Repositório no GitHub com o primeiro commit
+- [X] Banco rodando e `distancia = 1` no teste
 
-## Para pensar (vai ajudar em entrevistas)
+## Para pensar
 
 1. Por que usar um banco relacional com extensão de vetores em vez de um banco vetorial dedicado?
 2. O que significa "distância" entre dois textos?
