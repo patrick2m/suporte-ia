@@ -1,11 +1,19 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Pgvector;
 using SuporteIa.Api.Data;
+using SuporteIa.Api.Ai;
 
 namespace SuporteIa.Api.Ingestion;
 
-public record IngestionResult(int Files, int Chunks);
+public record IngestionResult(int Files, int Processed, int Skipped, int Chunks);
 
-public class IngestionService(AppDbContext db, IConfiguration config, IWebHostEnvironment env)
+public class IngestionService(
+  AppDbContext db, 
+  IEmbeddingService embeddings,
+  IConfiguration config,
+  IWebHostEnvironment env)
 {
   public async Task<IngestionResult> IngestAllAsync(CancellationToken ct)
   {
@@ -13,32 +21,45 @@ public class IngestionService(AppDbContext db, IConfiguration config, IWebHostEn
     var files = Directory.GetFiles(folder, "*.md");
     var sources = files.Select(Path.GetFileName).ToList();
 
-    await using var tx = await db.Database.BeginTransactionAsync(ct);
-    await db.Chunks
-      .Where(c => !sources.Contains(c.Source))
-      .ExecuteDeleteAsync(ct);
-    
-    var total = 0;
+    var changedSources = new List<string>();
+    var newChunks = new List<DocumentChunk>();
+
     foreach (var file in files)
     {
       var source = Path.GetFileName(file);
-      var drafts = MarkdownChunker.Split(await File.ReadAllTextAsync(file, ct));
+      var text = await File.ReadAllTextAsync(file, ct);
+      var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
-      await db.Chunks.Where(c => c.Source == source).ExecuteDeleteAsync(ct);
+      var unchanged = await db.Chunks.AnyAsync(
+        c => c.Source == source && c.ContentHash == hash && c.Embedding != null, ct);
+      if (unchanged) continue;
 
-      db.Chunks.AddRange(drafts.Select(d => new DocumentChunk
+      var drafts = MarkdownChunker.Split(text);
+      var vectors = await embeddings.EmbedDocumentAsync(drafts.Select(d => d.Content).ToList(), ct);
+
+      changedSources.Add(source);
+      newChunks.AddRange(drafts.Select((d, i) => new DocumentChunk
       {
         Source = source,
         Position = d.Position,
         Section = d.Section,
-        Content = d.Content
+        Content = d.Content,
+        ContentHash = hash,
+        Embedding = new Vector(vectors[i])
       }));
-      total += drafts.Count;
     }
 
+    await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+    await db.Chunks
+      .Where(c => !sources.Contains(c.Source) || changedSources.Contains(c.Source))
+      .ExecuteDeleteAsync(ct);
+    
+    db.Chunks.AddRange(newChunks);
     await db.SaveChangesAsync(ct);
     await tx.CommitAsync(ct);
 
-    return new IngestionResult(files.Length, total);
+    return new IngestionResult(
+      files.Length, changedSources.Count, files.Length - changedSources.Count, newChunks.Count);
   }
 }

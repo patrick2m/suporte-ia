@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using SuporteIa.Api.Data;
 using SuporteIa.Api.Ingestion;
+using Pgvector.EntityFrameworkCore;
+using SuporteIa.Api.Ai;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,9 +11,14 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+    options.UseNpgsql(builder.Configuration.GetConnectionString("Default"), o => o.UseVector()));
 
 builder.Services.AddScoped<IngestionService>();
+builder.Services.AddHttpClient<IEmbeddingService, OllamaEmbeddingService>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Ollama:BaseUrl"]!);
+    client.Timeout = TimeSpan.FromMinutes(5);
+});
 
 var app = builder.Build();
 
@@ -42,5 +49,11 @@ app.MapGet("/ingest/preview", (IConfiguration config, IWebHostEnvironment env) =
 
 app.MapPost("/ingest", async (IngestionService ingestion, CancellationToken ct) => 
     Results.Ok(await ingestion.IngestAllAsync(ct)));
+
+app.MapGet("/embed/test", async (string text, IEmbeddingService embeddings, CancellationToken ct) =>
+{
+    var vector = await embeddings.EmbedQueryAsync(text, ct);
+    return new { Dimensions = vector.Length, First = vector.Take(5) };
+});
 
 app.Run();
