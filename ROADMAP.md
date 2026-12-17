@@ -5,10 +5,10 @@ Marque cada passo quando terminar (e faça o commit).
 - [x] **Passo 0 — Ambiente:** ferramentas, Git, PostgreSQL com pgvector no Docker
 - [x] **Passo 1 — API e banco:** projeto .NET, conexão com o Postgres, tabela de trechos (EF Core)
 - [x] **Passo 2 — Ingestão:** ler os `.md` da `knowledge-base/`, dividir em trechos (chunking) e salvar
-- [ ] **Passo 3 — Embeddings:** escolher o provedor, transformar cada trecho em vetor e guardar no pgvector
-- [ ] **Passo 4 — Busca semântica:** endpoint que recebe uma pergunta e devolve os trechos mais parecidos
-- [ ] **Passo 5 — Resposta com LLM:** montar o prompt, chamar o modelo, devolver resposta + fontes
-- [ ] **Passo 6 — Front React:** tela de chat que consome a API
+- [x] **Passo 3 — Embeddings:** escolher o provedor, transformar cada trecho em vetor e guardar no pgvector
+- [x] **Passo 4 — Busca semântica:** endpoint que recebe uma pergunta e devolve os trechos mais parecidos
+- [x] **Passo 5 — Resposta com LLM:** montar o prompt, chamar o modelo, devolver resposta + fontes
+- [x] **Passo 6 — Front React:** tela de chat que consome a API
 - [ ] **Passo 7 — Qualidade:** perguntas de teste, tratar "não sei", logs, limites de custo
 - [ ] **Passo 8 — Entrega:** Docker Compose completo, README com prints, publicar no GitHub
 
