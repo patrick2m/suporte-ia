@@ -14,7 +14,7 @@ class OllamaService:
     self._http = httpx.Client(base_url=settings.ollama_base_url, timeout=300)
 
   def embed_query(self, text: str) -> list[float]:
-    body = {"model": settings.embedding_model, "input": [f"search_query: {text}"]}
+    body = {"model": settings.embedding_model, "input": [f"search_query: {text}"], "keep_alive": "30m"}
     return self._post("/api/embed", body)["embeddings"][0]
 
   def complete(self, system_prompt: str, user_prompt: str, schema: dict) -> dict:
@@ -22,6 +22,7 @@ class OllamaService:
       "model": settings.chat_model,
       "stream": False,
       "think": False,
+      "keep_alive": "30m",
       "format": schema,
       "options": {"temperature": 0, "num_predict": 500},
       "messages": [

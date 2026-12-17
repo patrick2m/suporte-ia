@@ -12,7 +12,7 @@ public class OllamaEmbeddingService(HttpClient http, IConfiguration config) : IE
 
   private async Task<IReadOnlyList<float[]>> EmbedAsync(IEnumerable<string> inputs, CancellationToken ct)
   {
-    var response = await http.PostAsJsonAsync("/api/embed", new { model = ModelName, input = inputs }, ct);
+    var response = await http.PostAsJsonAsync("/api/embed", new { model = ModelName, input = inputs, keep_alive = "30m" }, ct);
     response.EnsureSuccessStatusCode();
 
     var body = await response.Content.ReadFromJsonAsync<EmbedResponse>(ct);

@@ -11,6 +11,7 @@ public class OllamaChatService(HttpClient http, IConfiguration config) : IChatSe
       model = _model,
       stream = false,
       think = false,
+      keep_alive = "30m",
       format = schema,
       options = new { temperature = 0, num_predict = 500 },
       messages = new[]

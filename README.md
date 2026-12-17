@@ -70,6 +70,6 @@ python eval/avaliar.py http://127.0.0.1:8000  # Python
 
 ## Limitações conhecidas
 
-- "Posso pagar com boleto no plano Time?": a busca não traz o trecho certo. O próximo passo seria a busca híbrida (vetor + palavra-chave).
+- "Posso pagar com boleto no plano Time?": a busca não traz o trecho certo. Testei busca híbrida (vetor + palavra-chave) com 5 trechos: a busca foi a 22/22, mas a resposta caiu de 29 para 27 em 30, então mantive só o vetor.
 - "Qual o telefone do suporte?": a API .NET responde sobre o suporte prioritário, em vez de dizer que não encontrou.
 - Sem autenticação e sem histórico de conversa.
