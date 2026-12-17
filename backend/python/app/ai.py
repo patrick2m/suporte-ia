@@ -1,0 +1,37 @@
+from typing import Protocol
+import httpx
+from app.config import settings
+import json
+
+class EmbeddingService(Protocol):
+  def embed_query(self, text: str) -> list[float]: ...
+
+class ChatService(Protocol):
+  def complete(self, system_prompt: str, user_prompt: str, schema: dict) -> dict: ...
+
+class OllamaService:
+  def __init__(self) -> None:
+    self._http = httpx.Client(base_url=settings.ollama_base_url, timeout=300)
+
+  def embed_query(self, text: str) -> list[float]:
+    body = {"model": settings.embedding_model, "input": [f"search_query: {text}"]}
+    return self._post("/api/embed", body)["embeddings"][0]
+
+  def complete(self, system_prompt: str, user_prompt: str, schema: dict) -> dict:
+    body = {
+      "model": settings.chat_model,
+      "stream": False,
+      "think": False,
+      "format": schema,
+      "options": {"temperature": 0, "num_predict": 500},
+      "messages": [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": user_prompt},
+      ],
+    }
+    return json.loads(self._post("/api/chat", body)["message"]["content"])
+
+  def _post(self, path: str, body: dict) -> dict:
+    response = self._http.post(path, json=body)
+    response.raise_for_status()
+    return response.json()

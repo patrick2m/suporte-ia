@@ -17,3 +17,7 @@ appsettings.Local.json
 .idea/
 .vscode/
 .DS_Store
+
+#Python
+.venv/
+__pycache__/

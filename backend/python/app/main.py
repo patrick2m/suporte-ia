@@ -1,0 +1,53 @@
+import httpx
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from pgvector.psycopg import register_vector
+from psycopg_pool import ConnectionPool
+from pydantic import BaseModel
+
+from app.ai import OllamaService
+from app.config import settings
+from app.search import SearchService
+from app.support import SupportService
+
+pool = ConnectionPool(settings.database_url, configure=register_vector, open=True)
+ollama = OllamaService()
+search_service = SearchService(pool, ollama)
+support_service = SupportService(search_service, ollama)
+
+app = FastAPI(title="Suporte IA (Python)")
+
+app.add_middleware(
+  CORSMiddleware,
+  allow_origins=[settings.frontend_origin],
+  allow_methods=["*"],
+  allow_headers=["*"]
+)
+
+@app.exception_handler(httpx.HTTPError)
+def ollama_unavailable(request: Request, error: httpx.HTTPError):
+  return JSONResponse({"detail": "serviço de IA indisponível"}, status_code=503)
+
+@app.get("/health")
+def health():
+  with pool.connection() as conn:
+    conn.execute("SELECT 1")
+  return {"status": "ok"}
+
+@app.get("/search")
+def search(q: str, top: int = 4):
+  if not q.strip():
+    raise HTTPException(400, "informe a pergunta em q")
+  return search_service.search(q, min(max(top, 1),10))
+
+class ChatRequest(BaseModel):
+  question: str
+
+@app.post("/chat")
+def chat(request: ChatRequest):
+  if not request.question.strip():
+    raise HTTPException(400, "informe a pergunta")
+  if len(request.question) > 500:
+    raise HTTPException(400, "a pergunta deve ter até 500 caracteres")
+  return support_service.answer(request.question)
