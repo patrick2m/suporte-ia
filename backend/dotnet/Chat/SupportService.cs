@@ -1,12 +1,16 @@
 using SuporteIa.Api.Ai;
 using SuporteIa.Api.Search;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace SuporteIa.Api.Chat;
 
 public record ChatRequest(string Question);
 public record ChatSource(string Source, string Section);
 public record ChatAnswer(string Answer, List<ChatSource> Sources);
+public record ChatEvent(string? Text = null, List<ChatSource>? Sources = null);
 
 public class SupportService(SearchService search, IChatService chat, ILogger<SupportService> logger)
 {
@@ -40,26 +44,10 @@ public class SupportService(SearchService search, IChatService chat, ILogger<Sup
   public async Task<ChatAnswer> AnswerAsync(string question, CancellationToken ct)
   {
     var watch = Stopwatch.StartNew();
-
     var chunks = await search.SearchAsync(question, top: 4, ct);
 
-    var context = string.Join("\n\n", chunks.Select((c, i) => $"[{i + 1}] {c.Content}"));
-
-    var userPrompt = $"""
-    Trechos da documentação:
-
-    {context}
-
-    Pergunta do cliente: {question}
-    """;
-
-    var reply = await chat.CompleteAsync<ModelReply>(SystemPrompt, userPrompt, ReplySchema, ct);
-
-    var sources = reply.Trechos
-      .Distinct()
-      .Where(n => n >= 1 && n <= chunks.Count)
-      .Select(n => new ChatSource(chunks[n - 1].Source, chunks[n - 1].Section))
-      .ToList();
+    var reply = await chat.CompleteAsync<ModelReply>(SystemPrompt, BuildPrompt(chunks, question), ReplySchema, ct);
+    var sources = BuildSources(reply, chunks);
 
     logger.LogInformation("Chat em {ElapsedMs} ms, {SourceCount} fontes, melhor distância {Distance:F3}",
       watch.ElapsedMilliseconds, sources.Count, chunks.FirstOrDefault()?.Distance);
@@ -71,5 +59,64 @@ public class SupportService(SearchService search, IChatService chat, ILogger<Sup
     }
 
     return new ChatAnswer(reply.Resposta, sources);
+  }
+
+  public async IAsyncEnumerable<ChatEvent> StreamAsync(string question, [EnumeratorCancellation] CancellationToken ct)
+  {
+    var chunks = await search.SearchAsync(question, top: 4, ct);
+    var json = "";
+    var sent = 0;
+    List<ChatSource> sources = [];
+
+    await foreach (var piece in chat.StreamAsync(SystemPrompt, BuildPrompt(chunks, question), ReplySchema, ct))
+    {
+      json += piece;
+      if (ParsePartial(json) is not { } reply) continue;
+
+      sources = BuildSources(reply, chunks);
+      if (sources.Count == 0) break;
+      if (reply.Resposta.Length == sent) continue;
+
+      yield return new ChatEvent(Text: reply.Resposta[sent..]);
+      sent = reply.Resposta.Length;
+    }
+
+    if (sent == 0)
+    {
+      logger.LogWarning("Pergunta sem resposta: {Question}", question);
+      sources = [];
+      yield return new ChatEvent(Text: NotFound);
+    }
+
+    yield return new ChatEvent(Sources: sources);
+  }
+
+  private static string BuildPrompt(List<SearchResult> chunks, string question)
+  {
+    var context = string.Join("\n\n", chunks.Select((c, i) => $"[{i + 1}] {c.Content}"));
+
+    return $"""
+    Trechos da documentação:
+
+    {context}
+
+    Pergunta do cliente: {question}
+    """;
+  }
+
+  private static List<ChatSource> BuildSources(ModelReply reply, List<SearchResult> chunks) 
+    => reply.Trechos
+      .Distinct()
+      .Where(n => n >= 1 && n <= chunks.Count)
+      .Select(n => new ChatSource(chunks[n - 1].Source, chunks[n - 1].Section))
+      .ToList();
+  
+  private static readonly Regex PartialJson = new(
+    """^\s*\{\s*"trechos"\s*:\s*\[[\d\s,]*\]\s*,\s*"resposta"\s*:\s*"(?:[^"\\]|\\u[0-9a-fA-F]{4}|\\[^u])*""");
+
+  private static ModelReply? ParsePartial(string json)
+  {
+    var match = PartialJson.Match(json);
+    return match.Success ? JsonSerializer.Deserialize<ModelReply>(match.Value + "\"}", JsonSerializerOptions.Web) : null;
   }
 }

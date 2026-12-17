@@ -1,5 +1,5 @@
 import { useState, type SubmitEvent } from 'react'
-import { askQuestion, type ChatSource } from './api'
+import { streamQuestion, type ChatSource } from './api'
 import './App.css'
 
 type Message = {
@@ -18,6 +18,10 @@ function App() {
     setMessages((current) => [...current, { ...message, id: crypto.randomUUID() }])
   }
 
+  function saveMessage(message: Message) {
+    setMessages((current) => [...current.filter((m) => m.id !== message.id), message])
+  }
+
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     const text = question.trim()
@@ -28,8 +32,13 @@ function App() {
     setLoading(true)
 
     try {
-      const { answer, sources } = await askQuestion(text)
-      addMessages({ role: 'bot', text: answer, sources })
+      const id = crypto.randomUUID()
+      let answer = ''
+      const sources = await streamQuestion(text, (piece) => {
+        answer += piece
+        saveMessage({ id, role: 'bot', text: answer })
+      })
+      saveMessage({ id, role: 'bot', text: answer, sources})
     } catch {
       addMessages({ role: 'bot', text: 'Não consegui falar com o servidor. Tente de novo em instantes.' })
     } finally {
@@ -57,7 +66,7 @@ function App() {
           </article>
         ))}
 
-        {loading && <p className="hint">Procurando na documentação...</p>}
+        {loading && messages.at(-1)?.role === 'user' && <p className="hint">Procurando na documentação...</p>}
       </div>
 
       <form onSubmit={handleSubmit}>

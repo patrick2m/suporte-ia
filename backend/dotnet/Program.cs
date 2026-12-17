@@ -97,4 +97,11 @@ app.MapPost("/chat", async (ChatRequest request, SupportService support, Cancell
     return Results.Ok(await support.AnswerAsync(request.Question, ct));
 });
 
+app.MapPost("/chat/stream", (ChatRequest request, SupportService support, CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Question)) return Results.BadRequest(new { error = "informe a pergunta" });
+    if (request.Question.Length > 500) return Results.BadRequest(new { error = "a pergunta deve ter até 500 caracteres" });
+    return TypedResults.ServerSentEvents(support.StreamAsync(request.Question, ct));
+});
+
 app.Run();

@@ -1,15 +1,32 @@
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5269'
 
 export type ChatSource = { source: string; section: string }
-export type ChatAnswer = { answer: string; sources: ChatSource[] }
+type ChatEvent = { text?: string | null; sources?: ChatSource[] | null }
 
-export async function askQuestion(question: string): Promise<ChatAnswer> {
-  const response = await fetch(`${API_URL}/chat`, {
+export async function streamQuestion(question: string, onText: (text: string) => void): Promise<ChatSource[]> {
+  const response = await fetch(`${API_URL}/chat/stream`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ question }),
+    body: JSON.stringify({ question })
   })
 
-  if (!response.ok) throw new Error(`A API respondeu ${response.status}`)
-    return response.json()
+  if (!response.ok || !response.body) throw new Error(`A API respondeu ${response.status}`)
+  
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+    let buffer = ''
+
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) throw new Error('A resposta foi interrompida')
+      
+      buffer += value
+      const events = buffer.split('\n\n')
+      buffer = events.pop() ?? ''
+
+      for (const event of events) {
+        const data: ChatEvent = JSON.parse(event.slice('data: '.length))
+        if (data.text) onText(data.text)
+        if (data.sources) return data.sources
+      }
+    }
 }

@@ -1,10 +1,12 @@
 import httpx
+import json
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pgvector.psycopg import register_vector
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel
+from itertools import chain
 
 from app.ai import OllamaService
 from app.config import settings
@@ -44,10 +46,24 @@ def search(q: str, top: int = 4):
 class ChatRequest(BaseModel):
   question: str
 
+def validate(question: str) -> None:
+  if not question.strip():
+    raise HTTPException(400, "informe a pergunta")
+  if len(question) > 500:
+    raise HTTPException(400, "a pergunta deve ter até 500 caracteres")
+
 @app.post("/chat")
 def chat(request: ChatRequest):
-  if not request.question.strip():
-    raise HTTPException(400, "informe a pergunta")
-  if len(request.question) > 500:
-    raise HTTPException(400, "a pergunta deve ter até 500 caracteres")
+  validate(request.question)
   return support_service.answer(request.question)
+
+@app.post("/chat/stream")
+def chat_stream(request: ChatRequest):
+  validate(request.question)
+  events = support_service.stream(request.question)
+  first = next(events)
+
+  return StreamingResponse(
+    (f"data: {json.dumps(event, ensure_ascii=False)}\n\n" for event in chain([first], events)),
+    media_type="text/event-stream",
+  )

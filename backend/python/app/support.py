@@ -1,5 +1,8 @@
+import json
 import logging
+import re
 import time
+from collections.abc import Iterator
 
 from app.ai import ChatService
 from app.search import SearchService
@@ -32,6 +35,22 @@ REPLY_SCHEMA = {
   "required": ["trechos", "resposta"]
 }
 
+PARTIAL_JSON = re.compile(
+  r'^\s*\{\s*"trechos"\s*:\s*\[[\d\s,]*\]\s*,\s*"resposta"\s*:\s*"(?:[^"\\]|\\u[0-9a-fA-F]{4}|\\[^u])*'
+)
+
+def parse_partial(text: str) -> dict | None:
+  match = PARTIAL_JSON.match(text)
+  return json.loads(match[0] + '"}') if match else None
+
+def build_prompt(chunks: list[dict], question: str) -> str:
+  context = "\n\n".join(f"[{i}] {c['content']}" for i, c in enumerate(chunks, start=1))
+  return f"Trechos da documentação:\n\n{context}\n\nPergunta do cliente: {question}"
+
+def build_sources(reply: dict, chunks: list[dict]) -> list[dict]:
+  numbers = [n for n in dict.fromkeys(reply["trechos"]) if 1 <= n <= len(chunks)]
+  return [{"source": chunks[n - 1]["source"], "section": chunks[n - 1]["section"]} for n in numbers]
+
 class SupportService:
   def __init__(self, search: SearchService, chat: ChatService) -> None:
     self._search = search
@@ -41,13 +60,8 @@ class SupportService:
     start = time.perf_counter()
     chunks = self._search.search(question, top=4)
 
-    context = "\n\n".join(f"[{i}] {c['content']}" for i, c in enumerate(chunks, start=1))
-    user_prompt = f"Trechos da documentação:\n\n{context}\n\nPergunta do cliente: {question}"
-
-    reply = self._chat.complete(SYSTEM_PROMPT, user_prompt, REPLY_SCHEMA)
-
-    numbers = [n for n in dict.fromkeys(reply["trechos"]) if 1 <= n <= len(chunks)]
-    sources = [{"source": chunks[n-1]["source"], "section": chunks[n-1]["section"]} for n in numbers]
+    reply = self._chat.complete(SYSTEM_PROMPT, build_prompt(chunks, question), REPLY_SCHEMA)
+    sources = build_sources(reply, chunks)
 
     logger.info("chat em %.0f ms, %d fontes", (time.perf_counter() - start) * 1000, len(sources))
 
@@ -56,3 +70,31 @@ class SupportService:
       return {"answer": NOT_FOUND, "sources": []}
 
     return {"answer": reply["resposta"], "sources": sources}
+
+  def stream(self, question: str) -> Iterator[dict]:
+    chunks = self._search.search(question, top=4)
+    text = ""
+    sent = 0
+    sources = []
+
+    for piece in self._chat.stream(SYSTEM_PROMPT, build_prompt(chunks, question), REPLY_SCHEMA):
+      text += piece
+      reply = parse_partial(text)
+      if reply is None:
+        continue
+
+      sources = build_sources(reply, chunks)
+      if not sources:
+        break
+
+      answer = reply["resposta"]
+      if len(answer) > sent:
+        yield {"text": answer[sent:]}
+        sent = len(answer)
+
+    if sent == 0:
+      logger.warning("Pergunta sem resposta: %s", question)
+      sources = []
+      yield {"text": NOT_FOUND}
+
+    yield {"sources": sources}

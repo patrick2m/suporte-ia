@@ -67,6 +67,7 @@ python eval/avaliar.py http://127.0.0.1:8000  # Python
 - **Resposta em JSON com os trechos usados:** as fontes exibidas são as que o modelo citou, e não tudo o que a busca trouxe.
 - **4 trechos, e não 8:** com 8, a busca acertou 22/22, mas a resposta piorou por excesso de contexto.
 - **`gemma4:e4b` em vez de `gemma3:4b`:** os dois acertaram 28/30, mas o `gemma3` afirmava coisas falsas, como SSO em um plano que não tem.
+- **Streaming com SSE:** o texto aparece enquanto é gerado. O modelo responde em JSON, então a API "fecha" o JSON parcial a cada pedaço para extrair o texto.
 
 ## Limitações conhecidas
 
