@@ -28,7 +28,7 @@ public class IngestionService(
     {
       var source = Path.GetFileName(file);
       var text = await File.ReadAllTextAsync(file, ct);
-      var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+      var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{embeddings.ModelName}\n{text}")));
 
       var unchanged = await db.Chunks.AnyAsync(
         c => c.Source == source && c.ContentHash == hash && c.Embedding != null, ct);

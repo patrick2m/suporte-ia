@@ -3,6 +3,7 @@ using SuporteIa.Api.Data;
 using SuporteIa.Api.Ingestion;
 using Pgvector.EntityFrameworkCore;
 using SuporteIa.Api.Ai;
+using SuporteIa.Api.Search;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,6 +15,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default"), o => o.UseVector()));
 
 builder.Services.AddScoped<IngestionService>();
+builder.Services.AddScoped<SearchService>();
 builder.Services.AddHttpClient<IEmbeddingService, OllamaEmbeddingService>(client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["Ollama:BaseUrl"]!);
@@ -54,6 +56,12 @@ app.MapGet("/embed/test", async (string text, IEmbeddingService embeddings, Canc
 {
     var vector = await embeddings.EmbedQueryAsync(text, ct);
     return new { Dimensions = vector.Length, First = vector.Take(5) };
+});
+
+app.MapGet("/search", async (string q, SearchService search, CancellationToken ct, int top = 4) =>
+{
+    if (string.IsNullOrWhiteSpace(q)) return Results.BadRequest(new { error = "informe a pergunta em q" });
+    return Results.Ok(await search.SearchAsync(q, Math.Clamp(top, 1, 10), ct));
 });
 
 app.Run();

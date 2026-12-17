@@ -2,7 +2,7 @@ namespace SuporteIa.Api.Ai;
 
 public class OllamaEmbeddingService(HttpClient http, IConfiguration config) : IEmbeddingService
 {
-  private readonly string _model = config["Ollama:EmbeddingModel"]!;
+  public string ModelName { get; } = config["Ollama:EmbeddingModel"]!;
 
   public Task<IReadOnlyList<float[]>> EmbedDocumentAsync(IReadOnlyList<string> texts, CancellationToken ct) 
     => EmbedAsync(texts.Select(t => $"search_document: {t}"), ct);
@@ -12,7 +12,7 @@ public class OllamaEmbeddingService(HttpClient http, IConfiguration config) : IE
 
   private async Task<IReadOnlyList<float[]>> EmbedAsync(IEnumerable<string> inputs, CancellationToken ct)
   {
-    var response = await http.PostAsJsonAsync("/api/embed", new { model = _model, input = inputs }, ct);
+    var response = await http.PostAsJsonAsync("/api/embed", new { model = ModelName, input = inputs }, ct);
     response.EnsureSuccessStatusCode();
 
     var body = await response.Content.ReadFromJsonAsync<EmbedResponse>(ct);
