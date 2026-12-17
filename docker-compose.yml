@@ -10,6 +10,48 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U suporte -d suporte_ia"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  
+  api-dotnet:
+    build: ./backend/dotnet
+    environment:
+      ConnectionStrings__Default: Host=db;Port=5432;Database=suporte_ia;Username=suporte;Password=suporte_dev
+      Ollama__BaseUrl: http://host.docker.internal:11434
+      KnowledgeBase__Path: /knowledge-base
+    extra_hosts:
+     - "host.docker.internal:host-gateway"
+    volumes:
+     - ./knowledge-base:/knowledge-base:ro
+    ports:
+     - "5269:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+  
+  api-python:
+    build: ./backend/python
+    environment:
+      DATABASE_URL: postgresql://suporte:suporte_dev@db:5432/suporte_ia
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+    extra_hosts:
+     - "host.docker.internal:host-gateway"
+    ports:
+     - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+  
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:5269}
+    ports:
+     - "5173:80"
 
 volumes:
   pgdata:

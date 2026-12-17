@@ -19,6 +19,8 @@ public class IngestionService(
   {
     var folder = Path.GetFullPath(Path.Combine(env.ContentRootPath, config["KnowledgeBase:Path"]!));
     var files = Directory.GetFiles(folder, "*.md");
+    if (files.Length == 0)
+      throw new InvalidOperationException($"nenhum arquivo .md encontrado em {folder}");
     var sources = files.Select(Path.GetFileName).ToList();
 
     var changedSources = new List<string>();
