@@ -34,7 +34,15 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
         .AllowAnyHeader()
         .AllowAnyMethod()));
 
+builder.Services.AddProblemDetails();
+
 var app = builder.Build();
+
+app.UseExceptionHandler(new ExceptionHandlerOptions
+{
+    StatusCodeSelector = ex => ex is HttpRequestException or TaskCanceledException
+        ? StatusCodes.Status503ServiceUnavailable : StatusCodes.Status500InternalServerError
+});
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
@@ -80,6 +88,7 @@ app.MapGet("/search", async (string q, SearchService search, CancellationToken c
 app.MapPost("/chat", async (ChatRequest request, SupportService support, CancellationToken ct) =>
 {
     if (string.IsNullOrWhiteSpace(request.Question)) return Results.BadRequest(new { error = "informe a pergunta" });
+    if (request.Question.Length > 500) return Results.BadRequest(new { error = "a pergunta deve ter até 500 caracteres" });
     return Results.Ok(await support.AnswerAsync(request.Question, ct));
 });
 

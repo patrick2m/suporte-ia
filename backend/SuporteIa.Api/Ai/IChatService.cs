@@ -2,5 +2,5 @@ namespace SuporteIa.Api.Ai;
 
 public interface IChatService
 {
-  Task<string> CompleteAsync(string systemPrompt, string userPrompt, CancellationToken ct);
+  Task<T> CompleteAsync<T>(string systemPrompt, string userPrompt, object schema, CancellationToken ct);
 }

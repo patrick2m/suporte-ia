@@ -9,7 +9,7 @@ Marque cada passo quando terminar (e faça o commit).
 - [x] **Passo 4 — Busca semântica:** endpoint que recebe uma pergunta e devolve os trechos mais parecidos
 - [x] **Passo 5 — Resposta com LLM:** montar o prompt, chamar o modelo, devolver resposta + fontes
 - [x] **Passo 6 — Front React:** tela de chat que consome a API
-- [ ] **Passo 7 — Qualidade:** perguntas de teste, tratar "não sei", logs, limites de custo
+- [x] **Passo 7 — Qualidade:** perguntas de teste, tratar "não sei", logs, limites de custo
 - [ ] **Passo 8 — Entrega:** Docker Compose completo, README com prints, publicar no GitHub
 
 ## Extras (depois do básico)

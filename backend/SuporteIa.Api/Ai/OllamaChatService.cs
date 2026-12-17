@@ -1,15 +1,18 @@
+using System.Text.Json;
 namespace SuporteIa.Api.Ai;
 
 public class OllamaChatService(HttpClient http, IConfiguration config) : IChatService
 {
   private readonly string _model = config["Ollama:ChatModel"]!;
 
-  public async Task<string> CompleteAsync(string systemPrompt, string userPrompt, CancellationToken ct)
+  public async Task<T> CompleteAsync<T>(string systemPrompt, string userPrompt, object schema, CancellationToken ct)
   {
     var response = await http.PostAsJsonAsync("/api/chat", new {
       model = _model,
       stream = false,
-      options = new { temperature = 0 },
+      think = false,
+      format = schema,
+      options = new { temperature = 0, num_predict = 500 },
       messages = new[]
       {
         new { role = "system", content = systemPrompt },
@@ -18,8 +21,7 @@ public class OllamaChatService(HttpClient http, IConfiguration config) : IChatSe
     }, ct);
     response.EnsureSuccessStatusCode();
     var body = await response.Content.ReadFromJsonAsync<ChatResponse>(ct);
-    return body!.Message.Content.Trim();
-  }
+    return JsonSerializer.Deserialize<T>(body!.Message.Content, JsonSerializerOptions.Web)!;  }
 
   private record ChatResponse(ChatMessage Message);
   private record ChatMessage(string Content);
