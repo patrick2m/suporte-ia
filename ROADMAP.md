@@ -11,7 +11,7 @@ Marque cada passo quando terminar (e faça o commit).
 - [x] **Passo 6 — Front React:** tela de chat que consome a API
 - [x] **Passo 7 — Qualidade:** perguntas de teste, tratar "não sei", logs, limites de custo
 - [x] **Passo extra — Backend em Python:** mesmo contrato `POST /chat` com FastAPI, avaliado com as mesmas perguntas
-- [ ] **Passo 8 — Entrega:** Docker Compose completo, README com prints, publicar no GitHub
+- [x] **Passo 8 — Entrega:** Docker Compose completo, README com prints, publicar no GitHub
 
 ## Extras (depois do básico)
 
