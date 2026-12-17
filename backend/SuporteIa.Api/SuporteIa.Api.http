@@ -7,6 +7,13 @@ GET {{host}}/health/
 POST {{host}}/ingest
 
 ###
-Accept: application/json
+# Accept: application/json
+
+###
+
+POST {{host}}/chat
+Content-Type: application/json
+
+{ "question": "posso pedir meu dinheiro de volta?" }
 
 ###

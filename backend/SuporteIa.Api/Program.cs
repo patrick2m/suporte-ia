@@ -4,6 +4,7 @@ using SuporteIa.Api.Ingestion;
 using Pgvector.EntityFrameworkCore;
 using SuporteIa.Api.Ai;
 using SuporteIa.Api.Search;
+using SuporteIa.Api.Chat;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,6 +22,12 @@ builder.Services.AddHttpClient<IEmbeddingService, OllamaEmbeddingService>(client
     client.BaseAddress = new Uri(builder.Configuration["Ollama:BaseUrl"]!);
     client.Timeout = TimeSpan.FromMinutes(5);
 });
+builder.Services.AddHttpClient<IChatService, OllamaChatService>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Ollama:BaseUrl"]!);
+    client.Timeout = TimeSpan.FromMinutes(5);
+});
+builder.Services.AddScoped<SupportService>();
 
 var app = builder.Build();
 
@@ -62,6 +69,12 @@ app.MapGet("/search", async (string q, SearchService search, CancellationToken c
 {
     if (string.IsNullOrWhiteSpace(q)) return Results.BadRequest(new { error = "informe a pergunta em q" });
     return Results.Ok(await search.SearchAsync(q, Math.Clamp(top, 1, 10), ct));
+});
+
+app.MapPost("/chat", async (ChatRequest request, SupportService support, CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Question)) return Results.BadRequest(new { error = "informe a pergunta" });
+    return Results.Ok(await support.AnswerAsync(request.Question, ct));
 });
 
 app.Run();
