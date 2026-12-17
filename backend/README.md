@@ -1,3 +1,4 @@
-# Backend
+# Backends
 
-A API .NET será criada aqui no [Passo 1](../docs/passo-01-api-e-banco.md).
+- `dotnet/`: API em .NET 10. Dona do banco (migrations) e da ingestão.
+- `python/`: API em FastAPI. Lê o mesmo banco e expõe o mesmo `POST /chat`.
