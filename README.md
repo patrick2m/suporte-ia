@@ -10,7 +10,8 @@ O mesmo RAG foi implementado em **C#** e em **Python**, com o mesmo contrato HTT
 
 ```mermaid
 flowchart LR
-  P[Pergunta] --> E[Embedding]
+  P[Pergunta] --> W[Reescrita, se houver histórico]
+  W[Reescrita] --> E[Embedding]
   E --> B[(PostgreSQL + pgvector)]
   B --> T[4 trechos mais próximos]
   T --> L[LLM]
@@ -48,10 +49,10 @@ Para o front usar a API Python, defina `VITE_API_URL=http://localhost:8000` e re
 
 São 30 perguntas: 22 com resposta na documentação e 8 fora do assunto.
 
-|        | Busca | Resposta  |
-|--------|-------|-----------|
-|  .NET  | 21/22 |   28/30   |
-| Python | 21/22 |   29/30   |
+|        | Antes do histórico | Com histórico  |
+|--------|--------------------|----------------|
+|  .NET  |        09/20       |      20/20     |
+| Python |          -         |      20/20     |
 
 A diferença vem de quebras de linha no prompt e está na margem de ruído.
 
@@ -68,9 +69,10 @@ python eval/avaliar.py http://127.0.0.1:8000  # Python
 - **4 trechos, e não 8:** com 8, a busca acertou 22/22, mas a resposta piorou por excesso de contexto.
 - **`gemma4:e4b` em vez de `gemma3:4b`:** os dois acertaram 28/30, mas o `gemma3` afirmava coisas falsas, como SSO em um plano que não tem.
 - **Streaming com SSE:** o texto aparece enquanto é gerado. O modelo responde em JSON, então a API "fecha" o JSON parcial a cada pedaço para extrair o texto.
+- **Histórico com reescrita da pergunta:** o front envia as últimas 3 trocas, e o modelo reescreve a pergunta para que ela faça sentido sozinha antes da busca. A API continua sem estado, e a resposta final usa só a documentação, nunca a conversa.
 
 ## Limitações conhecidas
 
 - "Posso pagar com boleto no plano Time?": a busca não traz o trecho certo. Testei busca híbrida (vetor + palavra-chave) com 5 trechos: a busca foi a 22/22, mas a resposta caiu de 29 para 27 em 30, então mantive só o vetor.
 - "Qual o telefone do suporte?": a API .NET responde sobre o suporte prioritário, em vez de dizer que não encontrou.
-- Sem autenticação e sem histórico de conversa.
+- Sem autenticação. O histórico fica só na memória do navegador e se perde ao recarregar a página.

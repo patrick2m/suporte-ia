@@ -43,8 +43,13 @@ def search(q: str, top: int = 4):
     raise HTTPException(400, "informe a pergunta em q")
   return search_service.search(q, min(max(top, 1),10))
 
+class ChatTurn(BaseModel):
+  question: str
+  answer: str
+
 class ChatRequest(BaseModel):
   question: str
+  history: list[ChatTurn] = []
 
 def validate(question: str) -> None:
   if not question.strip():
@@ -55,12 +60,12 @@ def validate(question: str) -> None:
 @app.post("/chat")
 def chat(request: ChatRequest):
   validate(request.question)
-  return support_service.answer(request.question)
+  return support_service.answer(request.question, [t.model_dump() for t in request.history])
 
 @app.post("/chat/stream")
 def chat_stream(request: ChatRequest):
   validate(request.question)
-  events = support_service.stream(request.question)
+  events = support_service.stream(request.question, [t.model_dump() for t in request.history])
   first = next(events)
 
   return StreamingResponse(

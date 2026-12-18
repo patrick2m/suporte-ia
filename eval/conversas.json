@@ -1,0 +1,22 @@
+[
+  {"historico": ["Quanto custa o plano Time?"], "pergunta": "e o Empresa?", "secao": "Empresa", "esperado": ["59"]},
+  {"historico": ["Quanto custa o plano Time?"], "pergunta": "e se eu pagar anual?", "secao": "Time", "esperado": ["24"]},
+  {"historico": ["como integro com o Slack?"], "pergunta": "qualquer pessoa pode fazer isso?", "secao": "Slack", "esperado": ["administrador"]},
+  {"historico": ["aceita boleto?"], "pergunta": "e pix?", "secao": "Formas de pagamento", "esperado": ["pix"], "proibido": ["não"]},
+  {"historico": ["posso pedir meu dinheiro de volta?"], "pergunta": "e no plano mensal?", "secao": "Reembolso", "esperado": ["não"]},
+  {"historico": ["qual o limite de requisições da API?"], "pergunta": "em qual plano?", "secao": "API pública", "esperado": ["Empresa"]},
+  {"historico": ["um convidado consegue editar tarefas?"], "pergunta": "e ele conta no preço?", "secao": "Papéis no time", "esperado": ["não"]},
+  {"historico": ["como encerro minha assinatura?"], "pergunta": "perco o acesso na hora?", "secao": "Cancelar", "esperado": ["ciclo"]},
+  {"historico": ["como integro com o Google Agenda?"], "pergunta": "se eu mudar lá, muda aqui?", "secao": "Google Agenda", "esperado": ["não"]},
+  {"historico": ["quantas pessoas posso ter de graça?"], "pergunta": "e se eu tiver 5?", "secao": "Gratuito", "esperado": ["3"]},
+  {"historico": ["vocês integram com Trello?"], "pergunta": "e com o Jira?", "secao": "Integrações que ainda não existem", "esperado": ["não"]},
+  {"historico": ["Quanto custa o plano Time?"], "pergunta": "como cancelo a assinatura?", "secao": "Cancelar", "esperado": ["Configurações"]},
+  {"historico": ["como integro com o Slack?"], "pergunta": "quando recebo a nota fiscal?", "secao": "Nota fiscal", "esperado": ["5 dias"]},
+  {"historico": ["Quanto custa o plano Time?"], "pergunta": "qual a capital da França?", "secao": null, "esperado": []},
+  {"historico": ["Quanto custa o plano Time?", "e o Empresa?"], "pergunta": "quanto de armazenamento ele tem?", "secao": "Empresa", "esperado": ["ilimitado"]},
+  {"historico": ["Quanto custa o plano Empresa?", "e o Time?"], "pergunta": "quanto de armazenamento ele tem?", "secao": "Time", "esperado": ["50 GB"]},
+  {"historico": ["Quanto custa o plano Time?", "como integro com o Slack?"], "pergunta": "quem pode ativar?", "secao": "Slack", "esperado": ["administrador"]},
+  {"historico": ["quantas pessoas posso ter de graça?", "e no Time?"], "pergunta": "quanto ele custa?", "secao": "Time", "esperado": ["29"]},
+  {"historico": ["Quanto custa o plano Time?", "dá pra testar antes de pagar?", "e depois que acaba?"], "pergunta": "perco meus dados?", "secao": "Período de teste", "esperado": ["dados"]},
+  {"historico": ["Quanto custa o plano Empresa?", "e o Gratuito?"], "pergunta": "quantas pessoas cabem nele?", "secao": "Gratuito", "esperado": ["3"]}
+]

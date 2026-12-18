@@ -1,5 +1,5 @@
 import { useState, type SubmitEvent } from 'react'
-import { streamQuestion, type ChatSource } from './api'
+import { streamQuestion, type ChatSource, type ChatTurn } from './api'
 import './App.css'
 
 type Message = {
@@ -13,6 +13,7 @@ function App() {
   const [messages, setMessages] = useState<Message[]>([])
   const [question, setQuestion] = useState('')
   const [loading, setLoading] = useState(false)
+  const [history, setHistory] = useState<ChatTurn[]>([])
 
   function addMessages(message: Omit<Message, 'id'>) {
     setMessages((current) => [...current, { ...message, id: crypto.randomUUID() }])
@@ -34,11 +35,12 @@ function App() {
     try {
       const id = crypto.randomUUID()
       let answer = ''
-      const sources = await streamQuestion(text, (piece) => {
+      const sources = await streamQuestion(text, history, (piece) => {
         answer += piece
         saveMessage({ id, role: 'bot', text: answer })
       })
       saveMessage({ id, role: 'bot', text: answer, sources})
+      setHistory((current) => [...current, { question: text, answer }].slice(-3))
     } catch {
       addMessages({ role: 'bot', text: 'Não consegui falar com o servidor. Tente de novo em instantes.' })
     } finally {

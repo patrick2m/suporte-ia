@@ -16,6 +16,6 @@ Marque cada passo quando terminar (e faça o commit).
 ## Extras (depois do básico)
 
 - [x] Streaming da resposta (texto aparecendo aos poucos)
-- [ ] Histórico da conversa
+- [x] Histórico da conversa
 - [ ] Botão "falar com humano" quando o bot não souber responder
 - [ ] Testes automatizados da busca (a pergunta X deve trazer o documento Y)

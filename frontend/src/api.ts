@@ -3,11 +3,17 @@ const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5269'
 export type ChatSource = { source: string; section: string }
 type ChatEvent = { text?: string | null; sources?: ChatSource[] | null }
 
-export async function streamQuestion(question: string, onText: (text: string) => void): Promise<ChatSource[]> {
+export type ChatTurn = { question: string; answer: string }
+
+export async function streamQuestion(
+  question: string,
+  history: ChatTurn[],
+  onText: (text: string) => void,
+): Promise<ChatSource[]> {
   const response = await fetch(`${API_URL}/chat/stream`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ question })
+    body: JSON.stringify({ question, history })
   })
 
   if (!response.ok || !response.body) throw new Error(`A API respondeu ${response.status}`)

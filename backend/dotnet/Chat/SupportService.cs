@@ -7,7 +7,8 @@ using System.Text.RegularExpressions;
 
 namespace SuporteIa.Api.Chat;
 
-public record ChatRequest(string Question);
+public record ChatTurn(string Question, string Answer);
+public record ChatRequest(string Question, List<ChatTurn>? History = null);
 public record ChatSource(string Source, string Section);
 public record ChatAnswer(string Answer, List<ChatSource> Sources);
 public record ChatEvent(string? Text = null, List<ChatSource>? Sources = null);
@@ -41,9 +42,10 @@ public class SupportService(SearchService search, IChatService chat, ILogger<Sup
     required = new[] { "trechos", "resposta" }
   };
 
-  public async Task<ChatAnswer> AnswerAsync(string question, CancellationToken ct)
+  public async Task<ChatAnswer> AnswerAsync(string question, List<ChatTurn>? history, CancellationToken ct)
   {
     var watch = Stopwatch.StartNew();
+    question = await RewriteAsync(question, history, ct);
     var chunks = await search.SearchAsync(question, top: 4, ct);
 
     var reply = await chat.CompleteAsync<ModelReply>(SystemPrompt, BuildPrompt(chunks, question), ReplySchema, ct);
@@ -61,8 +63,9 @@ public class SupportService(SearchService search, IChatService chat, ILogger<Sup
     return new ChatAnswer(reply.Resposta, sources);
   }
 
-  public async IAsyncEnumerable<ChatEvent> StreamAsync(string question, [EnumeratorCancellation] CancellationToken ct)
+  public async IAsyncEnumerable<ChatEvent> StreamAsync(string question, List<ChatTurn>? history, [EnumeratorCancellation] CancellationToken ct)
   {
+    question = await RewriteAsync(question, history, ct);
     var chunks = await search.SearchAsync(question, top: 4, ct);
     var json = "";
     var sent = 0;
@@ -119,4 +122,39 @@ public class SupportService(SearchService search, IChatService chat, ILogger<Sup
     var match = PartialJson.Match(json);
     return match.Success ? JsonSerializer.Deserialize<ModelReply>(match.Value + "\"}", JsonSerializerOptions.Web) : null;
   }
+
+  private const string RewritePrompt = """
+  Você reescreve a última pergunta de um cliente para que ela faça sentido sozinha, sem a conversa.
+
+  Regras:
+  - Troque palavras como "ele", "isso" ou "e o outro" pelo assunto da pergunta mais recente.
+  - Se a última pergunta já faz sentido sozinha ou muda de assunto, devolva-a sem alterar nada.
+  - Não responda à pergunta e não acrescente informações.
+
+  Responda em JSON, com a pergunta reescrita em "pergunta".
+  """;
+
+  private record RewriteReply(string Pergunta);
+
+  private static readonly object RewriteSchema = new
+  {
+    type = "object",
+    properties = new { pergunta = new { type = "string" } },
+    required = new[] { "pergunta" }
+  };
+
+  private async Task<string> RewriteAsync(string question, List<ChatTurn>? history, CancellationToken ct)
+  {
+    if (history is not { Count: > 0 }) return question;
+
+    var turns = history.TakeLast(3).Select(t => $"Cliente: {Cut(t.Question)}\nAssistente: {Cut(t.Answer)}");
+    var prompt = $"Conversa:\n{string.Join("\n", turns)}\n\nÚltima pergunta: {question}";
+
+    var reply = await chat.CompleteAsync<RewriteReply>(RewritePrompt, prompt, RewriteSchema, ct);
+    logger.LogInformation("Pergunta reescrita: {Original} -> {Rewritten}", question, reply.Pergunta);
+
+    return string.IsNullOrWhiteSpace(reply.Pergunta) ? question : reply.Pergunta;
+  }
+
+  private static string Cut(string text) => text.Length > 500 ? text[..500] : text;
 }

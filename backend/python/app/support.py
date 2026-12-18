@@ -51,13 +51,29 @@ def build_sources(reply: dict, chunks: list[dict]) -> list[dict]:
   numbers = [n for n in dict.fromkeys(reply["trechos"]) if 1 <= n <= len(chunks)]
   return [{"source": chunks[n - 1]["source"], "section": chunks[n - 1]["section"]} for n in numbers]
 
+REWRITE_PROMPT = """Você reescreve a última pergunta de um cliente para que ela faça sentido sozinha, sem a conversa.
+
+Regras:
+- Troque palavras como "ele", "isso" ou "e o outro" pelo assunto da pergunta mais recente.
+- Se a última pergunta já faz sentido sozinha ou muda de assunto, devolva-a sem alterar nada.
+- Não responda à pergunta e não acrescente informação.
+
+Responda em JSON, com a pergunta reescrita em "pergunta"."""
+
+REWRITE_SCHEMA = {
+  "type": "object",
+  "properties": {"pergunta": {"type": "string"}},
+  "required": ["pergunta"]
+}
+
 class SupportService:
   def __init__(self, search: SearchService, chat: ChatService) -> None:
     self._search = search
     self._chat = chat
 
-  def answer(self, question: str) -> dict:
+  def answer(self, question: str, history: list[dict]) -> dict:
     start = time.perf_counter()
+    question = self._rewrite(question, history)
     chunks = self._search.search(question, top=4)
 
     reply = self._chat.complete(SYSTEM_PROMPT, build_prompt(chunks, question), REPLY_SCHEMA)
@@ -71,7 +87,8 @@ class SupportService:
 
     return {"answer": reply["resposta"], "sources": sources}
 
-  def stream(self, question: str) -> Iterator[dict]:
+  def stream(self, question: str, history: list[dict]) -> Iterator[dict]:
+    question = self._rewrite(question, history)
     chunks = self._search.search(question, top=4)
     text = ""
     sent = 0
@@ -98,3 +115,15 @@ class SupportService:
       yield {"text": NOT_FOUND}
 
     yield {"sources": sources}
+
+  def _rewrite(self, question: str, history: list[dict]) -> str:
+    if not history:
+      return question
+
+    turns = "\n".join(f"Cliente: {t['question'][:500]}\nAssistente: {t['answer'][:500]}" for t in history[-3:])
+    prompt = f"Conversa:\n{turns}\n\nÚltima pergunta: {question}"
+
+    rewritten = self._chat.complete(REWRITE_PROMPT, prompt, REWRITE_SCHEMA)["pergunta"]
+    logger.info("Pergunta reescrita: %s -> %s", question, rewritten)
+
+    return rewritten.strip() or question
