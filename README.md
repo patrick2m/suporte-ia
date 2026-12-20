@@ -11,7 +11,7 @@ O mesmo RAG foi implementado em **C#** e em **Python**, com o mesmo contrato HTT
 ```mermaid
 flowchart LR
   P[Pergunta] --> W[Reescrita, se houver histórico]
-  W[Reescrita] --> E[Embedding]
+  W --> E[Embedding]
   E --> B[(PostgreSQL + pgvector)]
   B --> T[4 trechos mais próximos]
   T --> L[LLM]
@@ -70,9 +70,10 @@ python eval/avaliar.py http://127.0.0.1:8000  # Python
 - **`gemma4:e4b` em vez de `gemma3:4b`:** os dois acertaram 28/30, mas o `gemma3` afirmava coisas falsas, como SSO em um plano que não tem.
 - **Streaming com SSE:** o texto aparece enquanto é gerado. O modelo responde em JSON, então a API "fecha" o JSON parcial a cada pedaço para extrair o texto.
 - **Histórico com reescrita da pergunta:** o front envia as últimas 3 trocas, e o modelo reescreve a pergunta para que ela faça sentido sozinha antes da busca. A API continua sem estado, e a resposta final usa só a documentação, nunca a conversa.
+- **Falar com um atendente:** quando o bot não encontra a resposta, a tela oferece abrir um chamado com o e-mail, a pergunta e as últimas trocas da conversa. A tabela é criada pela migração do .NET, e os dois backends gravam nela.
 
 ## Limitações conhecidas
 
 - "Posso pagar com boleto no plano Time?": a busca não traz o trecho certo. Testei busca híbrida (vetor + palavra-chave) com 5 trechos: a busca foi a 22/22, mas a resposta caiu de 29 para 27 em 30, então mantive só o vetor.
 - "Qual o telefone do suporte?": a API .NET responde sobre o suporte prioritário, em vez de dizer que não encontrou.
-- Sem autenticação. O histórico fica só na memória do navegador e se perde ao recarregar a página.
+- Sem autenticação, e por isso não há endpoint para listar os chamados, que têm e-mail de clientes: eles são lidos direto no banco. O histórico fica só na memória do navegador e se perde ao recarregar a página.
