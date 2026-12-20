@@ -1,12 +1,14 @@
 import { useState, type SubmitEvent } from 'react'
 import { streamQuestion, type ChatSource, type ChatTurn } from './api'
 import './App.css'
+import { TicketForm } from './TicketForm'
 
 type Message = {
   id: string
   role: 'user' | 'bot'
   text: string
   sources?: ChatSource[]
+  ticket?: { question: string; history: ChatTurn[]}
 }
 
 function App() {
@@ -39,7 +41,8 @@ function App() {
         answer += piece
         saveMessage({ id, role: 'bot', text: answer })
       })
-      saveMessage({ id, role: 'bot', text: answer, sources})
+      const ticket = sources.length === 0 ? { question: text, history } : undefined
+      saveMessage({ id, role: 'bot', text: answer, sources, ticket })
       setHistory((current) => [...current, { question: text, answer }].slice(-3))
     } catch {
       addMessages({ role: 'bot', text: 'Não consegui falar com o servidor. Tente de novo em instantes.' })
@@ -65,6 +68,7 @@ function App() {
                 ))}
               </ul>
             )}
+            {message.ticket && <TicketForm {...message.ticket} />}
           </article>
         ))}
 

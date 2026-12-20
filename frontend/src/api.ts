@@ -36,3 +36,15 @@ export async function streamQuestion(
       }
     }
 }
+
+export async function openTicket(email: string, question: string, history: ChatTurn[]): Promise<number> {
+  const response = await fetch(`${API_URL}/tickets`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, question, history }),
+  })
+
+  if (!response.ok) throw new Error(`A API respondeu ${response.status}`)
+  const ticket: { id: number } = await response.json()
+  return ticket.id
+}

@@ -38,3 +38,9 @@ input, button { padding: 12px 16px; border-radius: 8px; font: inherit; }
 input { flex: 1; min-width: 0; border: 1px solid #c5cad3; }
 button { border: 0; background: #2f5bd8; color: #fff; cursor: pointer; }
 button:disabled { opacity: 0.5; cursor: default; }
+
+.ticket { flex-wrap: wrap; }
+.message .ticket { margin-top: 12px; font-size: 0.9rem; }
+.ticket input, .ticket button { padding: 8px 12px; }
+.message p.ticket { color: #5b6372 }
+.ticket .error { flex-basis: 100%; color: #b42318 }

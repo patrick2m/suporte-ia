@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using SuporteIa.Api.Data;
 using SuporteIa.Api.Ingestion;
-using Pgvector.EntityFrameworkCore;
 using SuporteIa.Api.Ai;
 using SuporteIa.Api.Search;
 using SuporteIa.Api.Chat;
+using SuporteIa.Api.Tickets;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -28,6 +28,7 @@ builder.Services.AddHttpClient<IChatService, OllamaChatService>(client =>
     client.Timeout = TimeSpan.FromMinutes(5);
 });
 builder.Services.AddScoped<SupportService>();
+builder.Services.AddScoped<TicketService>();
 
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
     policy.WithOrigins(builder.Configuration["Frontend:Origin"]!)
@@ -102,6 +103,13 @@ app.MapPost("/chat/stream", (ChatRequest request, SupportService support, Cancel
     if (string.IsNullOrWhiteSpace(request.Question)) return Results.BadRequest(new { error = "informe a pergunta" });
     if (request.Question.Length > 500) return Results.BadRequest(new { error = "a pergunta deve ter até 500 caracteres" });
     return TypedResults.ServerSentEvents(support.StreamAsync(request.Question, request.History, ct));
+});
+
+app.MapPost("/tickets", async (TicketRequest request, TicketService tickets, CancellationToken ct) =>
+{
+    var error = TicketService.Validate(request);
+    if (error is not null) return Results.BadRequest(new { error });
+    return Results.Json(await tickets.CreateAsync(request, ct), statusCode: StatusCodes.Status201Created);
 });
 
 app.Run();
