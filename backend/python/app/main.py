@@ -85,7 +85,7 @@ class TicketRequest(BaseModel):
 
 def validate_ticket(request: TicketRequest) -> None:
   if len(request.email) > 200 or not EMAIL.match(request.email.strip()):
-    raise HTTPException(400, "informe um email válido")
+    raise HTTPException(400, "informe um e-mail válido")
   if not request.question.strip() or len(request.question) > 500:
     raise HTTPException(400, "a pergunta deve ter até 500 caracteres")
   if len(request.history) > 10 or any(len(t.question) > 500 or len(t.answer) > 2000 for t in request.history):

@@ -49,16 +49,24 @@ Para o front usar a API Python, defina `VITE_API_URL=http://localhost:8000` e re
 
 São 30 perguntas: 22 com resposta na documentação e 8 fora do assunto.
 
-|        | Antes do histórico | Com histórico  |
-|--------|--------------------|----------------|
-|  .NET  |        09/20       |      20/20     |
-| Python |          -         |      20/20     |
+|        | Busca | Resposta |
+|--------|-------|----------|
+|  .NET  | 21/22 |  28/30   |
+| Python | 21/22 |  29/30   |
 
 A diferença vem de quebras de linha no prompt e está na margem de ruído.
 
+Há também 20 conversas curtas, em que a última pergunta depende das anteriores ("e o Empresa?"):
+
+|        | Antes do histórico | Com histórico |
+|--------|--------------------|---------------|
+|  .NET  |        9/20        |     20/20     |
+| Python |          -         |     20/20     |
+
 ```bash
-python eval/avaliar.py                        # .NET
-python eval/avaliar.py http://127.0.0.1:8000  # Python
+python eval/avaliar.py                                       # .NET
+python eval/avaliar.py http://127.0.0.1:8000                 # Python
+python eval/avaliar.py http://127.0.0.1:5269 conversas.json  # conversas
 ```
 
 ## Decisões

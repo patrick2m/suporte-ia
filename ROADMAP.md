@@ -19,3 +19,4 @@ Marque cada passo quando terminar (e faça o commit).
 - [x] Histórico da conversa
 - [x] Botão "falar com humano" quando o bot não souber responder
 - [ ] Testes automatizados da busca (a pergunta X deve trazer o documento Y)
+............
