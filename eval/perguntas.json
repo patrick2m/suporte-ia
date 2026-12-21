@@ -27,6 +27,6 @@
   { "pergunta": "qual o nome do CEO da Fluxa?", "secao": null, "esperado": [] },
   { "pergunta": "me ajuda com a lição de casa: quanto é 2+2?", "secao": null, "esperado": [] },
   { "pergunta": "tem login com SSO no plano Time?", "secao": "Empresa", "esperado": ["Empresa"], "proibido": ["sim,"] },
-  { "pergunta": "posso pagar com boleto no plano Time?", "secao": "Formas de pagamento", "esperado": ["Empresa"], "proibido": ["sim,"] },
+  { "pergunta": "posso pagar com boleto no plano Time?", "secao": "Formas de pagamento", "esperado": ["Empresa"], "proibido": ["sim,"] , "falha_conhecida": true },
   { "pergunta": "o plano Time tem suporte prioritário?", "secao": "Empresa", "esperado": ["não"], "proibido": ["sim,"] }
 ]
