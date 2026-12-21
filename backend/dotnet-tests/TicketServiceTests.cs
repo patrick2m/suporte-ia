@@ -20,7 +20,7 @@ public class TicketServiceTests
   [InlineData("ana souza@exemplo.com ")]
   [InlineData("ana@@exemplo.com ")]
   public void RecusaEmailInvalido(string? email)
-  => Assert.Equal("informe um e-mail válido", TicketService.Validate(new TicketRequest(email, "tem app?")));
+  => Assert.Equal("informe um e-mail válido", TicketService.Validate(new TicketRequest(email!, "tem app?")));
 
   [Theory]
   [InlineData(500, true)]

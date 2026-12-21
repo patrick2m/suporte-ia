@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using SuporteIa.Api.Ingestion;
 
 namespace SuporteIa.Api.Tests;
@@ -16,7 +15,7 @@ public class MarkdownChunkerTests
   }
 
   [Fact]
-  public void TextoAntesDaPrimeiraSecaoUsaITitulo()
+  public void TextoAntesDaPrimeiraSecaoUsaTitulo()
   {
     var chunk = Assert.Single(MarkdownChunker.Split("# Planos\n\nTemos três planos."));
 

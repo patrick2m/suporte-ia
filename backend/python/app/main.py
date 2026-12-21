@@ -1,6 +1,5 @@
 import httpx
 import json
-import re
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -13,7 +12,7 @@ from app.ai import OllamaService
 from app.config import settings
 from app.search import SearchService
 from app.support import SupportService
-from app.tickets import TicketService
+from app.tickets import TicketService, validate_ticket
 
 pool = ConnectionPool(settings.database_url, configure=register_vector, open=True)
 ollama = OllamaService()
@@ -76,23 +75,15 @@ def chat_stream(request: ChatRequest):
     media_type="text/event-stream",
   )
 
-EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-
 class TicketRequest(BaseModel):
   email: str
   question: str
   history: list[ChatTurn] = []
 
-def validate_ticket(request: TicketRequest) -> None:
-  if len(request.email) > 200 or not EMAIL.match(request.email.strip()):
-    raise HTTPException(400, "informe um e-mail válido")
-  if not request.question.strip() or len(request.question) > 500:
-    raise HTTPException(400, "a pergunta deve ter até 500 caracteres")
-  if len(request.history) > 10 or any(len(t.question) > 500 or len(t.answer) > 2000 for t in request.history):
-    raise HTTPException(400, "histórico grande demais")
-
 @app.post("/tickets", status_code=201)
 def create_ticket(request: TicketRequest):
-  validate_ticket(request)
   history = [t.model_dump() for t in request.history]
+  error = validate_ticket(request.email, request.question, history)
+  if error:
+    raise HTTPException(400, error)
   return {"id": ticket_service.create(request.email.strip(), request.question.strip(), history)}

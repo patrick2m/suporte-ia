@@ -36,7 +36,7 @@ REPLY_SCHEMA = {
 }
 
 PARTIAL_JSON = re.compile(
-  r'^\s*\{\s*"trechos"\s*:\s*\[[\d\s,]*\]\s*,\s*"resposta"\s*:\s*"(?:[^"\\]|\\u[0-9a-fA-F]{4}|\\[^u])*'
+    r'^\s*\{\s*"trechos"\s*:\s*\[[\d\s,]*\]\s*,\s*"resposta"\s*:\s*"(?:[^"\\]|\\u[dD][89abAB]..\\u.{4}|\\u(?![dD][89abAB]).{4}|\\[^u])*'
 )
 
 def parse_partial(text: str) -> dict | None:
