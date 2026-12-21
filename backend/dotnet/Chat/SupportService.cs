@@ -30,7 +30,7 @@ public class SupportService(SearchService search, IChatService chat, ILogger<Sup
   - "resposta": a resposta ao cliente, baseada só nesses trechos. Texto vazio se a lista estiver vazia.
   """;
 
-  private record ModelReply(List<int> Trechos, string Resposta);
+  internal record ModelReply(List<int> Trechos, string Resposta);
 
   private static readonly object ReplySchema = new {
     type = "object",
@@ -115,9 +115,9 @@ public class SupportService(SearchService search, IChatService chat, ILogger<Sup
       .ToList();
   
   private static readonly Regex PartialJson = new(
-    """^\s*\{\s*"trechos"\s*:\s*\[[\d\s,]*\]\s*,\s*"resposta"\s*:\s*"(?:[^"\\]|\\u[0-9a-fA-F]{4}|\\[^u])*""");
+        """^\s*\{\s*"trechos"\s*:\s*\[[\d\s,]*\]\s*,\s*"resposta"\s*:\s*"(?:[^"\\]|\\u[dD][89abAB]..\\u.{4}|\\u(?![dD][89abAB]).{4}|\\[^u])*""");
 
-  private static ModelReply? ParsePartial(string json)
+  internal static ModelReply? ParsePartial(string json)
   {
     var match = PartialJson.Match(json);
     return match.Success ? JsonSerializer.Deserialize<ModelReply>(match.Value + "\"}", JsonSerializerOptions.Web) : null;
