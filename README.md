@@ -1,5 +1,7 @@
 # Suporte IA — chatbot de atendimento com RAG
 
+[![testes](https://github.com/patrick2m/suporte-ia/actions/workflows/testes.yml/badge.svg)](https://github.com/patrick2m/suporte-ia/actions/workflows/testes.yml)
+
 Chatbot de suporte da **Fluxa**, uma startup fictícia de gestão de tarefas. Ele responde com base na documentação da empresa, mostra de onde tirou cada resposta e admite quando não sabe.
 
 O mesmo RAG foi implementado em **C#** e em **Python**, com o mesmo contrato HTTP, e os dois são avaliados com as mesmas 30 perguntas. A IA roda **100% local**, com Ollama.
@@ -67,6 +69,24 @@ Há também 20 conversas curtas, em que a última pergunta depende das anteriore
 python eval/avaliar.py                                       # .NET
 python eval/avaliar.py http://127.0.0.1:8000                 # Python
 python eval/avaliar.py http://127.0.0.1:5269 conversas.json  # conversas
+```
+
+## Testes
+
+A avaliação mede a IA; os testes conferem o código. Os rápidos usam busca e IA falsas ou só código puro, e rodam no GitHub a cada push:
+
+```bash
+dotnet test backend/dotnet-tests
+
+cd backend/python
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+O teste da busca confere se cada pergunta traz a seção certa nas duas APIs. Ele precisa dos containers e do Ollama no ar, por isso roda só localmente, a partir da raiz:
+
+```bash
+python -m pytest eval
 ```
 
 ## Decisões
