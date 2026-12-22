@@ -23,7 +23,7 @@ Marque cada passo quando terminar (e faça o commit).
 ## Backend em Node (TypeScript)
 
 - [x] **Node 1 — Base:** projeto, configuração, conexão com o banco e `GET /health`
-- [ ] **Node 2 — Busca:** embedding no Ollama e `GET /search`
+- [x] **Node 2 — Busca:** embedding no Ollama e `GET /search`
 - [ ] **Node 3 — Chat:** `POST /chat` com validação e fontes
 - [ ] **Node 4 — Streaming e histórico:** `POST /chat/stream` e reescrita da pergunta
 - [ ] **Node 5 — Chamados:** `POST /tickets`
