@@ -19,3 +19,16 @@ Marque cada passo quando terminar (e faça o commit).
 - [x] Histórico da conversa
 - [x] Botão "falar com humano" quando o bot não souber responder
 - [x] Testes automatizados da busca (a pergunta X deve trazer o documento Y)
+
+## Backend em Node (TypeScript)
+
+- [x] **Node 1 — Base:** projeto, configuração, conexão com o banco e `GET /health`
+- [ ] **Node 2 — Busca:** embedding no Ollama e `GET /search`
+- [ ] **Node 3 — Chat:** `POST /chat` com validação e fontes
+- [ ] **Node 4 — Streaming e histórico:** `POST /chat/stream` e reescrita da pergunta
+- [ ] **Node 5 — Chamados:** `POST /tickets`
+- [ ] **Node 6 — Testes e entrega:** testes, CI, Docker, avaliação e README
+
+## Backend em Go
+
+- [ ] Mesmos passos do Node, depois que ele estiver pronto
