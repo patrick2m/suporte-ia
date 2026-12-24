@@ -7,6 +7,7 @@ import { SearchService } from './search.ts'
 import { z } from 'zod'
 import { SupportService } from './support.ts'
 import cors from 'cors'
+import { TicketService, ticketRequest } from './tickets.ts'
 
 const pool = new pg.Pool({ connectionString: config.databaseUrl })
 pool.on('error', (error) => console.error('Conexão com o banco caiu:', error.message))
@@ -14,6 +15,7 @@ pool.on('error', (error) => console.error('Conexão com o banco caiu:', error.me
 const ollama = new OllamaService()
 const searchService = new SearchService(pool, ollama)
 const supportService = new SupportService(searchService, ollama)
+const ticketService = new TicketService(pool)
 
 const turn = z.object({ question: z.string(), answer: z.string() })
 
@@ -76,6 +78,16 @@ app.post('/chat/stream', async (req, res) => {
     res.write(`data: ${JSON.stringify(event)}\n\n`)
   }
   res.end()
+})
+
+app.post('/tickets', async (req, res) => {
+  const body = ticketRequest.safeParse(req.body)
+  if (!body.success) {
+    res.status(400).json({ detail: body.error.issues[0].message })
+    return
+  }
+  const { email, question, history } = body.data
+  res.status(201).json({ id: await ticketService.create(email, question, history )})
 })
 
 app.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {

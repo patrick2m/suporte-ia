@@ -26,7 +26,7 @@ Marque cada passo quando terminar (e faça o commit).
 - [x] **Node 2 — Busca:** embedding no Ollama e `GET /search`
 - [x] **Node 3 — Chat:** `POST /chat` com validação e fontes
 - [x] **Node 4 — Streaming e histórico:** `POST /chat/stream` e reescrita da pergunta
-- [ ] **Node 5 — Chamados:** `POST /tickets`
+- [x] **Node 5 — Chamados:** `POST /tickets`
 - [ ] **Node 6 — Testes e entrega:** testes, CI, Docker, avaliação e README
 
 ## Backend em Go
