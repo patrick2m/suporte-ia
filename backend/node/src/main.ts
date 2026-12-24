@@ -4,14 +4,30 @@ import pg from 'pg'
 import { AiUnavailableError, OllamaService } from './ai.ts'
 import { config } from './config.ts'
 import { SearchService } from './search.ts'
+import { z } from 'zod'
+import { SupportService } from './support.ts'
 
 const pool = new pg.Pool({ connectionString: config.databaseUrl })
 pool.on('error', (error) => console.error('Conexão com o banco caiu:', error.message))
 
 const ollama = new OllamaService()
 const searchService = new SearchService(pool, ollama)
+const supportService = new SupportService(searchService, ollama)
+
+const chatRequest = z.object(
+  {
+    question: z
+      .string('informe a pergunta')
+      .trim()
+      .min(1, 'informe a pergunta')
+      .max(500, 'a pergunta deve ter até 500 caracteres'),
+  },
+  'informe a pergunta'
+)
 
 const app = express()
+
+app.use(express.json())
 
 app.get('/health', async (_req, res) => {
   await pool.query('SELECT 1')
@@ -32,12 +48,29 @@ app.get('/search', async (req, res) => {
   res.json(await searchService.search(q, Math.min(Math.max(top, 1), 10)))
 })
 
+app.post('/chat', async (req, res) => {
+  const body = chatRequest.safeParse(req.body)
+  if (!body.success) {
+    res.status(400).json({ detail: body.error.issues[0].message })
+    return
+  }
+  res.json(await supportService.answer(body.data.question))
+})
+
 app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  const status = (error as { status?: number }).status
+  if (status && status < 500) {
+    res.status(status).json({ detail: 'requisição inválida' })
+    return
+  }
+
   console.error(error)
+
   if (error instanceof AiUnavailableError) {
     res.status(503).json({ detail: 'serviço de IA indisponível' })
     return
   }
+  
   res.status(500).json({ detail: 'erro interno' })
 })
 
