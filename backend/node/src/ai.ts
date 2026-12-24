@@ -6,6 +6,7 @@ export interface EmbeddingService {
 
 export interface ChatService {
   complete(systemPrompt: string, userPrompt: string, schema: object): Promise<unknown>
+  stream(systemPrompt: string, userPrompt: string, schema: object): AsyncIterable<string>
 }
 
 export class AiUnavailableError extends Error {}
@@ -24,9 +25,34 @@ export class OllamaService implements EmbeddingService, ChatService {
   }
 
   async complete(systemPrompt: string, userPrompt: string, schema: object): Promise<unknown> {
-    const response = await this.post('/api/chat', {
+    const body = this.chatBody(systemPrompt, userPrompt, schema, false)
+    const response = await this.post('/api/chat', body)
+    const data = (await response.json()) as { message: { content: string }}
+    return JSON.parse(data.message.content)
+  }
+
+  async *stream(systemPrompt: string, userPrompt: string, schema: object): AsyncGenerator<string> {
+    const body = this.chatBody(systemPrompt, userPrompt, schema, true)
+    const response = await this.post('/api/chat', body)
+    if (!response.body) throw new AiUnavailableError('O Ollama respondeu sem corpo')
+
+    let buffer = ''
+    for await (const part of response.body.pipeThrough(new TextDecoderStream())) {
+      buffer += part
+      const lines = buffer.split('\n')
+      buffer = lines.pop() ?? ''
+
+      for (const line of lines) {
+        const data = JSON.parse(line) as { message: { content: string } }
+        yield data.message.content
+      }
+    }
+  }
+
+  private chatBody(systemPrompt: string, userPrompt: string, schema: object, stream: boolean): object {
+    return {
       model: config.chatModel,
-      stream: false,
+      stream,
       think: false,
       keep_alive: '30m',
       format: schema,
@@ -35,9 +61,7 @@ export class OllamaService implements EmbeddingService, ChatService {
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userPrompt },
       ],
-    })
-    const data = (await response.json()) as { message: { content: string }}
-    return JSON.parse(data.message.content)
+    }
   }
 
   private async post(path: string, body: object): Promise<Response> {

@@ -6,6 +6,7 @@ import { config } from './config.ts'
 import { SearchService } from './search.ts'
 import { z } from 'zod'
 import { SupportService } from './support.ts'
+import cors from 'cors'
 
 const pool = new pg.Pool({ connectionString: config.databaseUrl })
 pool.on('error', (error) => console.error('Conexão com o banco caiu:', error.message))
@@ -14,6 +15,8 @@ const ollama = new OllamaService()
 const searchService = new SearchService(pool, ollama)
 const supportService = new SupportService(searchService, ollama)
 
+const turn = z.object({ question: z.string(), answer: z.string() })
+
 const chatRequest = z.object(
   {
     question: z
@@ -21,12 +24,14 @@ const chatRequest = z.object(
       .trim()
       .min(1, 'informe a pergunta')
       .max(500, 'a pergunta deve ter até 500 caracteres'),
+    history: z.array(turn, 'historico inválido').default([])
   },
   'informe a pergunta'
 )
 
 const app = express()
 
+app.use(cors({ origin: config.frontendOrigin }))
 app.use(express.json())
 
 app.get('/health', async (_req, res) => {
@@ -54,23 +59,40 @@ app.post('/chat', async (req, res) => {
     res.status(400).json({ detail: body.error.issues[0].message })
     return
   }
-  res.json(await supportService.answer(body.data.question))
+  res.json(await supportService.answer(body.data.question, body.data.history
+  ))
 })
 
-app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+app.post('/chat/stream', async (req, res) => {
+  const body = chatRequest.safeParse(req.body)
+  if (!body.success) {
+    res.status(400).json({ detail: body.error.issues[0].message })
+    return
+  }
+
+  for await (const event of supportService.stream(body.data.question, body.data.history )) {
+    if (res.destroyed) break
+    if (!res.headersSent) res.type('text/event-stream')
+    res.write(`data: ${JSON.stringify(event)}\n\n`)
+  }
+  res.end()
+})
+
+app.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {
   const status = (error as { status?: number }).status
   if (status && status < 500) {
     res.status(status).json({ detail: 'requisição inválida' })
     return
   }
-
   console.error(error)
-
+  if (res.headersSent) {
+    next(error)
+    return
+  }
   if (error instanceof AiUnavailableError) {
     res.status(503).json({ detail: 'serviço de IA indisponível' })
     return
   }
-  
   res.status(500).json({ detail: 'erro interno' })
 })
 
