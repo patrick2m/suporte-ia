@@ -4,7 +4,7 @@
 
 Chatbot de suporte da **Fluxa**, uma startup fictícia de gestão de tarefas. Ele responde com base na documentação da empresa, mostra de onde tirou cada resposta e admite quando não sabe.
 
-O mesmo RAG foi implementado em **C#** e em **Python**, com o mesmo contrato HTTP, e os dois são avaliados com as mesmas 30 perguntas. A IA roda **100% local**, com Ollama.
+O mesmo RAG foi implementado em **C#**,**Python** e **Node.js (Typescript)**, com o mesmo contrato HTTP, e os três são avaliados com as mesmas 30 perguntas. A IA roda **100% local**, com Ollama.
 
 ![Chat respondendo com a fonte](docs/prints/chat.png)
 
@@ -27,6 +27,7 @@ flowchart LR
 | Front  | React, TypeScript, Vite                                       |
 | API 1  | .NET 10, minimal API, EF Core                                 |
 | API 2  | Python, FastAPI, psycopg                                      |
+| API 3  | Node.js, TypeScript, Express, Zod                             |
 | Banco  | PostgreSQL 17 + pgvector                                      |
 |   IA   | Ollama: `nomic-embed-text` (embeddings) e `gemma4:e4b` (chat) |
 | Infra  | Docker Compose                                                |
@@ -42,7 +43,7 @@ docker compose up -d --build
 curl -X POST -d "" http://localhost:5269/ingest
 ```
 
-Abra http://localhost:5173. A API .NET usa a porta 5269 e a Python, a 8000.
+Abra http://localhost:5173. A API .NET usa a porta 5269 e a Python, a 8000, e a Node, a 3000.
 
 Para o front usar a API Python, defina `VITE_API_URL=http://localhost:8000` e reconstrua com 
 `docker compose up -d --build frontend`.
@@ -55,6 +56,7 @@ São 30 perguntas: 22 com resposta na documentação e 8 fora do assunto.
 |--------|-------|----------|
 |  .NET  | 21/22 |  28/30   |
 | Python | 21/22 |  29/30   |
+|  Node  | 21/22 |  29/30   |
 
 A diferença vem de quebras de linha no prompt e está na margem de ruído.
 
@@ -64,10 +66,12 @@ Há também 20 conversas curtas, em que a última pergunta depende das anteriore
 |--------|--------------------|---------------|
 |  .NET  |        9/20        |     20/20     |
 | Python |          -         |     20/20     |
+|  Node  |          -         |     20/20     |
 
 ```bash
 python eval/avaliar.py                                       # .NET
 python eval/avaliar.py http://127.0.0.1:8000                 # Python
+python eval/avaliar.py http://127.0.0.1:3000                 # Node
 python eval/avaliar.py http://127.0.0.1:5269 conversas.json  # conversas
 ```
 
@@ -81,9 +85,12 @@ dotnet test backend/dotnet-tests
 cd backend/python
 pip install -r requirements-dev.txt
 python -m pytest
+cd ../node
+npm ci
+npm test
 ```
 
-O teste da busca confere se cada pergunta traz a seção certa nas duas APIs. Ele precisa dos containers e do Ollama no ar, por isso roda só localmente, a partir da raiz:
+O teste da busca confere se cada pergunta traz a seção certa nas três APIs. Ele precisa dos containers e do Ollama no ar, por isso roda só localmente, a partir da raiz:
 
 ```bash
 python -m pytest eval
@@ -98,7 +105,7 @@ python -m pytest eval
 - **`gemma4:e4b` em vez de `gemma3:4b`:** os dois acertaram 28/30, mas o `gemma3` afirmava coisas falsas, como SSO em um plano que não tem.
 - **Streaming com SSE:** o texto aparece enquanto é gerado. O modelo responde em JSON, então a API "fecha" o JSON parcial a cada pedaço para extrair o texto.
 - **Histórico com reescrita da pergunta:** o front envia as últimas 3 trocas, e o modelo reescreve a pergunta para que ela faça sentido sozinha antes da busca. A API continua sem estado, e a resposta final usa só a documentação, nunca a conversa.
-- **Falar com um atendente:** quando o bot não encontra a resposta, a tela oferece abrir um chamado com o e-mail, a pergunta e as últimas trocas da conversa. A tabela é criada pela migração do .NET, e os dois backends gravam nela.
+- **Falar com um atendente:** quando o bot não encontra a resposta, a tela oferece abrir um chamado com o e-mail, a pergunta e as últimas trocas da conversa. A tabela é criada pela migração do .NET, e os três backends gravam nela.
 
 ## Limitações conhecidas
 

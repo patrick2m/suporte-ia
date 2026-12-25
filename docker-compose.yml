@@ -45,6 +45,20 @@ services:
       db:
         condition: service_healthy
   
+  api-node:
+    build: ./backend/node
+    init: true
+    environment:
+      DATABASE_URL: postgresql://suporte:suporte_dev@db:5432/suporte_ia
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+    extra_hosts:
+     - "host.docker.internal:host-gateway"
+    ports:
+     - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+  
   frontend:
     build:
       context: ./frontend
