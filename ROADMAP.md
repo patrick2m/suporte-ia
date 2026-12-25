@@ -31,4 +31,9 @@ Marque cada passo quando terminar (e faça o commit).
 
 ## Backend em Go
 
-- [ ] Mesmos passos do Node, depois que ele estiver pronto
+- [ ] **Go 1 — Base:** módulo, configuração, conexão com o banco e `GET /health`
+- [ ] **Go 2 — Busca:** embedding no Ollama e `GET /search`
+- [ ] **Go 3 — Chat:** `POST /chat` com validação e fontes
+- [ ] **Go 4 — Streaming e histórico:** `POST /chat/stream` e reescrita da pergunta
+- [ ] **Go 5 — Chamados:** `POST /tickets`
+- [ ] **Go 6 — Testes e entrega:** testes, CI, Docker, avaliação e README
