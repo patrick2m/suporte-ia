@@ -10,7 +10,7 @@ function errorOf(body: unknown): string | undefined {
 }
 
 for (const email of ['ana@exemplo.com', ' ana@exemplo.com ', 'ana.souza+fluxa@mail.exemplo.com.br']) {
-  test(`àceita o e-mail "${email}"`, () => {
+  test(`aceita o e-mail "${email}"`, () => {
     assert.equal(ticketRequest.parse({ ...valid, email }).email, email.trim())
   })
 }

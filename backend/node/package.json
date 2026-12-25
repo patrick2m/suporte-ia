@@ -4,7 +4,8 @@
   "description": "",
   "scripts": {
     "dev": "node --watch --env-file=.env src/main.ts",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "test": "node --env-file=.env.example --test"
   },
   "keywords": [],
   "author": "",

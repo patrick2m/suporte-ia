@@ -63,7 +63,7 @@ const empresa = { source: 'planos.md', section: 'Empresa' }
 const answerCases: [string, number[], string, Answer][] = [
   ['cita a fonte usada', [2], 'Custa R$ 59.', { answer: 'Custa R$ 59.', sources: [empresa]}],
   ['ignora fonte repetida ou inexistente', [2, 2, 9], 'Custa R$ 59.', { answer: 'Custa R$ 59.', sources: [empresa]}],
-  ['recusa respsota sem fonte', [], 'O telefone é 0800.', { answer: NOT_FOUND, sources: []}],
+  ['recusa resposta sem fonte', [], 'O telefone é 0800.', { answer: NOT_FOUND, sources: []}],
   ['recusa resposta vazia', [1], '', { answer: NOT_FOUND, sources: [] }],
 ]
 
