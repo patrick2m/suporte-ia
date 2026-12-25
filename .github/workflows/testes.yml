@@ -44,3 +44,17 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+  
+  node:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/node
+    steps:
+      - uses: actions/checkout@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
