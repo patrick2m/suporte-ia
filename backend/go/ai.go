@@ -14,6 +14,10 @@ type embeddingService interface {
 	embedQuery(ctx context.Context, text string) ([]float32, error)
 }
 
+type chatService interface {
+	complete(ctx context.Context, systemPrompt, userPrompt string, schema json.RawMessage, reply any) error
+}
+
 var errAIUnavailable = errors.New("serviço de IA indisponível")
 
 type ollamaService struct {
@@ -69,4 +73,40 @@ func (o *ollamaService) embedQuery(ctx context.Context, text string) ([]float32,
 		return nil, fmt.Errorf("%w: o Ollama não devolveu o embedding", errAIUnavailable)
 	}
 	return data.Embeddings[0], nil
+}
+
+func (o *ollamaService) complete(ctx context.Context, systemPrompt, userPrompt string, schema json.RawMessage, reply any) error {
+	response, err := o.post(ctx, "/api/chat", o.chatBody(systemPrompt, userPrompt, schema, false))
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+
+	var data struct {
+		Message struct {
+			Content string `json:"content"`
+		} `json:"message"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&data); err != nil {
+		return fmt.Errorf("%w: resposta inválida: %v", errAIUnavailable, err)
+	}
+	if err := json.Unmarshal([]byte(data.Message.Content), reply); err != nil {
+		return fmt.Errorf("o modelo devolveu um JSON inválido: %w", err)
+	}
+	return nil
+}
+
+func (o *ollamaService) chatBody(systemPrompt, userPrompt string, schema json.RawMessage, stream bool) map[string]any {
+	return map[string]any{
+		"model":      o.cfg.chatModel,
+		"stream":     stream,
+		"think":      false,
+		"keep_alive": "30m",
+		"format":     schema,
+		"options":    map[string]any{"temperature": 0, "num_predict": 500},
+		"messages": []map[string]string{
+			{"role": "system", "content": systemPrompt},
+			{"role": "user", "content": userPrompt},
+		},
+	}
 }

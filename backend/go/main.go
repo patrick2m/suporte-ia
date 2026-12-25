@@ -9,14 +9,16 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
 )
 
 type server struct {
-	pool          *pgxpool.Pool
-	searchService *searchService
+	pool           *pgxpool.Pool
+	searchService  *searchService
+	supportService *supportService
 }
 
 func main() {
@@ -40,14 +42,17 @@ func run() error {
 	defer pool.Close()
 
 	ollama := newOllamaService(cfg)
+	search := &searchService{pool: pool, embeddings: ollama}
 	s := &server{
-		pool:          pool,
-		searchService: &searchService{pool: pool, embeddings: ollama},
+		pool:           pool,
+		searchService:  search,
+		supportService: &supportService{searcher: search, chat: ollama},
 	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.health)
 	mux.HandleFunc("GET /search", s.search)
+	mux.HandleFunc("POST /chat", s.chat)
 
 	log.Printf("API em http://localhost:%s", cfg.port)
 	return http.ListenAndServe(":"+cfg.port, mux)
@@ -82,6 +87,44 @@ func (s *server) search(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, chunks)
+}
+
+type chatRequest struct {
+	Question string `json:"question"`
+}
+
+func (c *chatRequest) validate() string {
+	c.Question = strings.TrimSpace(c.Question)
+	if c.Question == "" {
+		return "informe a pergunta"
+	}
+	if utf8.RuneCountInString(c.Question) > 500 {
+		return "a pergunta deve ter até 500 caracteres"
+	}
+	return ""
+}
+
+func (s *server) chat(w http.ResponseWriter, r *http.Request) {
+	var body chatRequest
+	if err := readJSON(w, r, &body); err != nil {
+		writeDetail(w, http.StatusBadRequest, "requisição inválida")
+		return
+	}
+	if detail := body.validate(); detail != "" {
+		writeDetail(w, http.StatusBadRequest, detail)
+		return
+	}
+
+	reply, err := s.supportService.answer(r.Context(), body.Question)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, reply)
+}
+
+func readJSON(w http.ResponseWriter, r *http.Request, body any) error {
+	return json.NewDecoder(http.MaxBytesReader(w, r.Body, 100_000)).Decode(body)
 }
 
 func writeError(w http.ResponseWriter, err error) {
