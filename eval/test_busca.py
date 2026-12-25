@@ -5,7 +5,12 @@ from urllib.request import urlopen
 
 import pytest
 
-APIS = {"dotnet": "http://127.0.0.1:5269", "python": "http://127.0.0.1:8000", "node": "http://127.0.0.1:3000"}
+APIS = {
+  "dotnet": "http://127.0.0.1:5269", 
+  "python": "http://127.0.0.1:8000", 
+  "node": "http://127.0.0.1:3000",
+  "go": "http://127.0.0.1:4000"
+}
 CASOS = json.loads((Path(__file__).parent / "perguntas.json").read_text(encoding="utf-8"))
 
 def parametro(caso):
