@@ -20,6 +20,7 @@ type server struct {
 	pool           *pgxpool.Pool
 	searchService  *searchService
 	supportService *supportService
+	ticketService  *ticketService
 }
 
 func main() {
@@ -48,6 +49,7 @@ func run() error {
 		pool:           pool,
 		searchService:  search,
 		supportService: &supportService{searcher: search, chat: ollama},
+		ticketService:  &ticketService{pool: pool},
 	}
 
 	mux := http.NewServeMux()
@@ -55,6 +57,7 @@ func run() error {
 	mux.HandleFunc("GET /search", s.search)
 	mux.HandleFunc("POST /chat", s.chat)
 	mux.HandleFunc("POST /chat/stream", s.chatStream)
+	mux.HandleFunc("POST /tickets", s.openTicket)
 
 	log.Printf("API em http://localhost:%s", cfg.port)
 	return http.ListenAndServe(":"+cfg.port, withCORS(cfg.frontendOrigin, mux))
@@ -107,22 +110,26 @@ func (c *chatRequest) validate() string {
 	return ""
 }
 
-func readChat(w http.ResponseWriter, r *http.Request) (chatRequest, bool) {
-	var body chatRequest
-	if err := readJSON(w, r, &body); err != nil {
+type validator interface {
+	validate() string
+}
+
+func readBody(w http.ResponseWriter, r *http.Request, body validator) bool {
+	reader := http.MaxBytesReader(w, r.Body, 100_000)
+	if err := json.NewDecoder(reader).Decode(body); err != nil {
 		writeDetail(w, http.StatusBadRequest, "requisição inválida")
-		return body, false
+		return false
 	}
 	if detail := body.validate(); detail != "" {
 		writeDetail(w, http.StatusBadRequest, detail)
-		return body, false
+		return false
 	}
-	return body, true
+	return true
 }
 
 func (s *server) chat(w http.ResponseWriter, r *http.Request) {
-	body, ok := readChat(w, r)
-	if !ok {
+	var body chatRequest
+	if !readBody(w, r, &body) {
 		return
 	}
 
@@ -135,8 +142,8 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) chatStream(w http.ResponseWriter, r *http.Request) {
-	body, ok := readChat(w, r)
-	if !ok {
+	var body chatRequest
+	if !readBody(w, r, &body) {
 		return
 	}
 
@@ -167,6 +174,20 @@ func (s *server) chatStream(w http.ResponseWriter, r *http.Request) {
 	writeError(w, err)
 }
 
+func (s *server) openTicket(w http.ResponseWriter, r *http.Request) {
+	var body ticketRequest
+	if !readBody(w, r, &body) {
+		return
+	}
+
+	id, err := s.ticketService.create(r.Context(), body)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]int{"id": id})
+}
+
 func withCORS(origin string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", origin)
@@ -178,10 +199,6 @@ func withCORS(origin string, next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
-}
-
-func readJSON(w http.ResponseWriter, r *http.Request, body any) error {
-	return json.NewDecoder(http.MaxBytesReader(w, r.Body, 100_000)).Decode(body)
 }
 
 func writeError(w http.ResponseWriter, err error) {
