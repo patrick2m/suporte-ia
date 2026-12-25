@@ -58,3 +58,17 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+  
+  go:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/go
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go/go.mod
+          cache-dependency-path: backend/go/go.sum
+      - run: go vet ./...
+      - run: go test ./...
