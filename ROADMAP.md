@@ -36,4 +36,4 @@ Marque cada passo quando terminar (e faça o commit).
 - [x] **Go 3 — Chat:** `POST /chat` com validação e fontes
 - [x] **Go 4 — Streaming e histórico:** `POST /chat/stream` e reescrita da pergunta
 - [x] **Go 5 — Chamados:** `POST /tickets`
-- [ ] **Go 6 — Testes e entrega:** testes, CI, Docker, avaliação e README
+- [x] **Go 6 — Testes e entrega:** testes, CI, Docker, avaliação e README

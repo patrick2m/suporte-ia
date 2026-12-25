@@ -58,6 +58,19 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  api-go:
+    build: ./backend/go
+    environment:
+      DATABASE_URL: postgresql://suporte:suporte_dev@db:5432/suporte_ia
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+    extra_hosts:
+     - "host.docker.internal:host-gateway"
+    ports:
+     - "4000:4000"
+    depends_on:
+      db:
+        condition: service_healthy
   
   frontend:
     build:
