@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"iter"
 	"net/http"
 	"time"
 )
@@ -16,6 +18,13 @@ type embeddingService interface {
 
 type chatService interface {
 	complete(ctx context.Context, systemPrompt, userPrompt string, schema json.RawMessage, reply any) error
+	stream(ctx context.Context, systemPrompt, userPrompt string, schema json.RawMessage) iter.Seq2[string, error]
+}
+
+type chatReply struct {
+	Message struct {
+		Content string `json:"content"`
+	} `json:"message"`
 }
 
 var errAIUnavailable = errors.New("serviço de IA indisponível")
@@ -82,11 +91,7 @@ func (o *ollamaService) complete(ctx context.Context, systemPrompt, userPrompt s
 	}
 	defer response.Body.Close()
 
-	var data struct {
-		Message struct {
-			Content string `json:"content"`
-		} `json:"message"`
-	}
+	var data chatReply
 	if err := json.NewDecoder(response.Body).Decode(&data); err != nil {
 		return fmt.Errorf("%w: resposta inválida: %v", errAIUnavailable, err)
 	}
@@ -94,6 +99,33 @@ func (o *ollamaService) complete(ctx context.Context, systemPrompt, userPrompt s
 		return fmt.Errorf("o modelo devolveu um JSON inválido: %w", err)
 	}
 	return nil
+}
+
+func (o *ollamaService) stream(ctx context.Context, systemPrompt, userPrompt string, schema json.RawMessage) iter.Seq2[string, error] {
+	return func(yield func(string, error) bool) {
+		response, err := o.post(ctx, "/api/chat", o.chatBody(systemPrompt, userPrompt, schema, true))
+		if err != nil {
+			yield("", err)
+			return
+		}
+		defer response.Body.Close()
+
+		decoder := json.NewDecoder(response.Body)
+		for {
+			var data chatReply
+			err := decoder.Decode(&data)
+			if err == io.EOF {
+				return
+			}
+			if err != nil {
+				yield("", fmt.Errorf("%w: resposta interrompida: %v", errAIUnavailable, err))
+				return
+			}
+			if !yield(data.Message.Content, nil) {
+				return
+			}
+		}
+	}
 }
 
 func (o *ollamaService) chatBody(systemPrompt, userPrompt string, schema json.RawMessage, stream bool) map[string]any {

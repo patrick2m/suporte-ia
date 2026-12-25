@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"strconv"
@@ -53,9 +54,10 @@ func run() error {
 	mux.HandleFunc("GET /health", s.health)
 	mux.HandleFunc("GET /search", s.search)
 	mux.HandleFunc("POST /chat", s.chat)
+	mux.HandleFunc("POST /chat/stream", s.chatStream)
 
 	log.Printf("API em http://localhost:%s", cfg.port)
-	return http.ListenAndServe(":"+cfg.port, mux)
+	return http.ListenAndServe(":"+cfg.port, withCORS(cfg.frontendOrigin, mux))
 }
 
 func (s *server) health(w http.ResponseWriter, r *http.Request) {
@@ -91,6 +93,7 @@ func (s *server) search(w http.ResponseWriter, r *http.Request) {
 
 type chatRequest struct {
 	Question string `json:"question"`
+	History  []turn `json:"history"`
 }
 
 func (c *chatRequest) validate() string {
@@ -104,23 +107,77 @@ func (c *chatRequest) validate() string {
 	return ""
 }
 
-func (s *server) chat(w http.ResponseWriter, r *http.Request) {
+func readChat(w http.ResponseWriter, r *http.Request) (chatRequest, bool) {
 	var body chatRequest
 	if err := readJSON(w, r, &body); err != nil {
 		writeDetail(w, http.StatusBadRequest, "requisição inválida")
-		return
+		return body, false
 	}
 	if detail := body.validate(); detail != "" {
 		writeDetail(w, http.StatusBadRequest, detail)
+		return body, false
+	}
+	return body, true
+}
+
+func (s *server) chat(w http.ResponseWriter, r *http.Request) {
+	body, ok := readChat(w, r)
+	if !ok {
 		return
 	}
 
-	reply, err := s.supportService.answer(r.Context(), body.Question)
+	reply, err := s.supportService.answer(r.Context(), body.Question, body.History)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, reply)
+}
+
+func (s *server) chatStream(w http.ResponseWriter, r *http.Request) {
+	body, ok := readChat(w, r)
+	if !ok {
+		return
+	}
+
+	started := false
+	send := func(event any) error {
+		data, err := json.Marshal(event)
+		if err != nil {
+			return err
+		}
+		if !started {
+			w.Header().Set("Content-Type", "text/event-stream")
+			started = true
+		}
+		if _, err := fmt.Fprintf(w, "data: %s\n\n", data); err != nil {
+			return err
+		}
+		return http.NewResponseController(w).Flush()
+	}
+
+	err := s.supportService.stream(r.Context(), body.Question, body.History, send)
+	if err == nil {
+		return
+	}
+	if started {
+		log.Print(err)
+		return
+	}
+	writeError(w, err)
+}
+
+func withCORS(origin string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", origin)
+		if r.Method == http.MethodOptions {
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func readJSON(w http.ResponseWriter, r *http.Request, body any) error {

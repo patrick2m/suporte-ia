@@ -1,10 +1,12 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
 	"log"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -34,6 +36,26 @@ var replySchema = json.RawMessage(`{
 	},
 	"required": ["trechos", "resposta"]
 }`)
+
+const rewritePrompt = `Você reescreve a última pergunta de um cliente para que ela faça sentido sozinha, sem a conversa.
+
+Regras:
+- Troque palavras como "ele", "isso" ou "e o outro" pelo assunto da pergunta mais recente.
+- Se a última pergunta já faz sentido sozinha ou muda de assunto, devolva-a sem alterar nada.
+- Não responda à pergunta e não acrescente informação.
+
+Responda em JSON, com a pergunta reescrita em "pergunta".`
+
+var rewriteSchema = json.RawMessage(`{
+	"type": "object",
+	"properties": {"pergunta": {"type": "string"}},
+	"required": ["pergunta"]
+}`)
+
+type turn struct {
+	Question string `json:"question"`
+	Answer   string `json:"answer"`
+}
 
 type modelReply struct {
 	Trechos  []int  `json:"trechos"`
@@ -73,6 +95,25 @@ func buildSources(numbers []int, chunks []chunk) []source {
 	return sources
 }
 
+var partialJSON = regexp.MustCompile(
+	`^\s*\{\s*"trechos"\s*:\s*\[[\d\s,]*\]\s*,\s*"resposta"\s*:\s*"` +
+		`(?:[^"\\]|\\u[dD][89abAB]..\\u.{4}|\\u[dD][^89abAB]..|\\u[^dD].{3}|\\[^u])*`)
+
+func parsePartial(text string) (modelReply, bool) {
+	var reply modelReply
+	match := partialJSON.FindString(text)
+	if match == "" {
+		return reply, false
+	}
+	err := json.Unmarshal([]byte(match+`"}`), &reply)
+	return reply, err == nil
+}
+
+func truncate(text string, limit int) string {
+	runes := []rune(text)
+	return string(runes[:min(len(runes), limit)])
+}
+
 type searcher interface {
 	search(ctx context.Context, question string, top int) ([]chunk, error)
 }
@@ -82,9 +123,13 @@ type supportService struct {
 	chat     chatService
 }
 
-func (s *supportService) answer(ctx context.Context, question string) (answer, error) {
+func (s *supportService) answer(ctx context.Context, original string, history []turn) (answer, error) {
 	start := time.Now()
 
+	question, err := s.rewrite(ctx, original, history)
+	if err != nil {
+		return answer{}, err
+	}
 	chunks, err := s.searcher.search(ctx, question, 4)
 	if err != nil {
 		return answer{}, err
@@ -103,4 +148,73 @@ func (s *supportService) answer(ctx context.Context, question string) (answer, e
 		return answer{Answer: notFound, Sources: []source{}}, nil
 	}
 	return answer{Answer: reply.Resposta, Sources: sources}, nil
+}
+
+func (s *supportService) stream(ctx context.Context, original string, history []turn, send func(event any) error) error {
+	question, err := s.rewrite(ctx, original, history)
+	if err != nil {
+		return err
+	}
+	chunks, err := s.searcher.search(ctx, question, 4)
+	if err != nil {
+		return err
+	}
+
+	text := ""
+	sent := 0
+	sources := []source{}
+
+	for piece, err := range s.chat.stream(ctx, systemPrompt, buildPrompt(chunks, question), replySchema) {
+		if err != nil {
+			return err
+		}
+		text += piece
+		reply, ok := parsePartial(text)
+		if !ok {
+			continue
+		}
+
+		sources = buildSources(reply.Trechos, chunks)
+		if len(sources) == 0 {
+			break
+		}
+
+		if len(reply.Resposta) > sent {
+			if err := send(map[string]string{"text": reply.Resposta[sent:]}); err != nil {
+				return err
+			}
+			sent = len(reply.Resposta)
+		}
+	}
+
+	if sent == 0 {
+		log.Printf("Pergunta sem resposta: %s", question)
+		sources = []source{}
+		if err := send(map[string]string{"text": notFound}); err != nil {
+			return err
+		}
+	}
+	return send(map[string][]source{"sources": sources})
+}
+
+func (s *supportService) rewrite(ctx context.Context, question string, history []turn) (string, error) {
+	if len(history) == 0 {
+		return question, nil
+	}
+
+	var b strings.Builder
+	b.WriteString("Conversa:\n")
+	for _, t := range history[max(len(history)-3, 0):] {
+		fmt.Fprintf(&b, "Cliente: %s\nAssistente: %s\n", truncate(t.Question, 500), truncate(t.Answer, 500))
+	}
+	b.WriteString("\nÚltima pergunta: " + question)
+
+	var reply struct {
+		Pergunta string `json:"pergunta"`
+	}
+	if err := s.chat.complete(ctx, rewritePrompt, b.String(), rewriteSchema, &reply); err != nil {
+		return "", err
+	}
+	log.Printf("Pergunta reescrita: %s -> %s", question, reply.Pergunta)
+	return cmp.Or(strings.TrimSpace(reply.Pergunta), question), nil
 }
